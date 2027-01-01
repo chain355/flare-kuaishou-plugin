@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "apiVersion": 2,
   "id": "dev.maxlec.kuaishou",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "defaultLocale": "zh-Hans",
   "name": {
     "key": "plugin.name",
@@ -45,7 +45,7 @@
           "fallback": "在浏览器中登录快手"
         },
         "cookie": {
-          "startUrl": "https://www.kuaishou.com/",
+          "startUrl": "$accountOrigin/",
           "probes": [
             {
               "url": "$accountOrigin/",
