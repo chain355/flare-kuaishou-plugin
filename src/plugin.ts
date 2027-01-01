@@ -241,9 +241,11 @@ defineFlareSocialPlugin({
         if (!cookies.length) return { type: "pending" };
         // 游客态也会写入 did/kwfv1 等 Cookie，必须等到真正的登录凭据（passToken）出现才返回，
         // 否则登录页刚打开就会误判成功并自动退回账号列表。
+        // 短信登录成功后可能只下发 web.api 会话 Cookie（没有 passToken），需同时识别 API token 与 userId。
+        const apiToken = cookieValue(cookies, "kuaishou.web.api_ph") || cookieValue(cookies, "kuaishou.web.cp.api_ph");
         const hasLoginCookie =
-          Boolean(cookieValue(cookies, "passToken")) &&
-          Boolean(cookieValue(cookies, "userId") || cookieValue(cookies, "kuaishou.server.web_st") || cookieValue(cookies, "kuaishou.web.cp.api_ph"));
+          Boolean(apiToken) &&
+          Boolean(cookieValue(cookies, "passToken") || cookieValue(cookies, "userId") || cookieValue(cookies, "kuaishou.web.api_st") || cookieValue(cookies, "kuaishou.server.web_st") || cookieValue(cookies, "kuaishou.web.cp.api_st"));
         const fetched = await fetchSelf(cookies, context);
         if (!fetched && !hasLoginCookie) return { type: "pending" };
         const uid = cookieValue(cookies, "userId") || cookieValue(cookies, "kuaishou.web.cp.api_ph") || "kuaishou-local";

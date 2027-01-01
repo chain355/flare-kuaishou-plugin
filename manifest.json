@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "apiVersion": 2,
   "id": "dev.maxlec.kuaishou",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "defaultLocale": "zh-Hans",
   "name": {
     "key": "plugin.name",
@@ -151,6 +151,30 @@
                 {
                   "name": "kuaishou.web.server.web_st",
                   "required": false
+                },
+                {
+                  "name": "kuaishou.web.api_st",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.api_at",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.api",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.st",
+                  "required": false
+                },
+                {
+                  "name": "kst",
+                  "required": false
+                },
+                {
+                  "name": "ks_st",
+                  "required": false
                 }
               ]
             },
@@ -251,6 +275,280 @@
                 },
                 {
                   "name": "kuaishou.web.server.web_st",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.api_st",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.api_at",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.api",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.st",
+                  "required": false
+                },
+                {
+                  "name": "kst",
+                  "required": false
+                },
+                {
+                  "name": "ks_st",
+                  "required": false
+                }
+              ]
+            },
+            {
+              "url": "https://id.kuaishou.com/",
+              "cookies": [
+                {
+                  "name": "kuaishou.server.web_st",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.server.web_ph",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.server.web.at",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.cp.api_ph",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.api_ph",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.at",
+                  "required": false
+                },
+                {
+                  "name": "passToken",
+                  "required": false
+                },
+                {
+                  "name": "userId",
+                  "required": false
+                },
+                {
+                  "name": "kwfv1",
+                  "required": false
+                },
+                {
+                  "name": "kpf",
+                  "required": false
+                },
+                {
+                  "name": "clientid",
+                  "required": false
+                },
+                {
+                  "name": "did",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.live.web_st",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.live.web_ph",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.live.web.at",
+                  "required": false
+                },
+                {
+                  "name": "ttwid",
+                  "required": false
+                },
+                {
+                  "name": "abm",
+                  "required": false
+                },
+                {
+                  "name": "kpn",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.server.web_day",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.server.web_title",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.cp.api_st",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.cp.api_at",
+                  "required": false
+                },
+                {
+                  "name": "ksWebToken",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.server.web_st",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.api_st",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.api_at",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.api",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.st",
+                  "required": false
+                },
+                {
+                  "name": "kst",
+                  "required": false
+                },
+                {
+                  "name": "ks_st",
+                  "required": false
+                }
+              ]
+            },
+            {
+              "url": "https://kuaishou.com/",
+              "cookies": [
+                {
+                  "name": "kuaishou.server.web_st",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.server.web_ph",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.server.web.at",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.cp.api_ph",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.api_ph",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.at",
+                  "required": false
+                },
+                {
+                  "name": "passToken",
+                  "required": false
+                },
+                {
+                  "name": "userId",
+                  "required": false
+                },
+                {
+                  "name": "kwfv1",
+                  "required": false
+                },
+                {
+                  "name": "kpf",
+                  "required": false
+                },
+                {
+                  "name": "clientid",
+                  "required": false
+                },
+                {
+                  "name": "did",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.live.web_st",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.live.web_ph",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.live.web.at",
+                  "required": false
+                },
+                {
+                  "name": "ttwid",
+                  "required": false
+                },
+                {
+                  "name": "abm",
+                  "required": false
+                },
+                {
+                  "name": "kpn",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.server.web_day",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.server.web_title",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.cp.api_st",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.cp.api_at",
+                  "required": false
+                },
+                {
+                  "name": "ksWebToken",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.server.web_st",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.api_st",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.api_at",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.api",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.st",
+                  "required": false
+                },
+                {
+                  "name": "kst",
+                  "required": false
+                },
+                {
+                  "name": "ks_st",
                   "required": false
                 }
               ]
