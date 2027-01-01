@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "apiVersion": 2,
   "id": "dev.maxlec.kuaishou",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "defaultLocale": "zh-Hans",
   "name": {
     "key": "plugin.name",
@@ -51,7 +51,7 @@
           "fallback": "在浏览器中登录快手"
         },
         "cookie": {
-          "startUrl": "https://passport.kuaishou.com/pc/account/login/?sid=kuaishou.web.cp.api&callback=https%3A%2F%2Fkuaishou.com%2F",
+          "startUrl": "https://passport.kuaishou.com/pc/account/login/?sid=kuaishou.web.api&callback=https%3A%2F%2Fwww.kuaishou.com%2F",
           "probes": [
             {
               "url": "$accountOrigin/",
