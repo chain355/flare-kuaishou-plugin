@@ -1,0 +1,7 @@
+{
+  "plugin.name": "快手关注",
+  "plugin.description": "首次登录拉取关注列表，之后从本地关注列表刷新作品时间线",
+  "platform.name": "快手",
+  "login.browser.title": "在浏览器中登录快手",
+  "timeline.following.title": "关注（本地列表）"
+}
