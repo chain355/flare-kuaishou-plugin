@@ -1,0 +1,275 @@
+"use strict";
+(() => {
+  // src/queries.ts
+  var GQL_USER_INFO = "query userInfoQuery {\n  userInfo {\n    id\n    name\n    avatar\n    eid\n    userId\n    __typename\n  }\n}";
+  var GQL_PROFILE_PHOTO_LIST = "fragment photoContent on PhotoEntity {\n  __typename\n  id\n  duration\n  caption\n  originCaption\n  likeCount\n  viewCount\n  commentCount\n  realLikeCount\n  coverUrl\n  photoUrl\n  photoH265Url\n  manifest\n  manifestH265\n  videoResource\n  coverUrls {\n    url\n    __typename\n  }\n  timestamp\n  expTag\n  animatedCoverUrl\n  distance\n  disableSensitivePhoto\n  videoRatio\n  liked\n  stereoType\n  profileUserTopPhoto\n  musicBlocked\n  riskTagContent\n  riskTagUrl\n}\n\nfragment recoPhotoFragment on recoPhotoEntity {\n  __typename\n  id\n  duration\n  caption\n  originCaption\n  likeCount\n  viewCount\n  commentCount\n  realLikeCount\n  coverUrl\n  photoUrl\n  photoH265Url\n  manifest\n  manifestH265\n  videoResource\n  coverUrls {\n    url\n    __typename\n  }\n  timestamp\n  expTag\n  animatedCoverUrl\n  distance\n  videoRatio\n  liked\n  stereoType\n  profileUserTopPhoto\n  musicBlocked\n  riskTagContent\n  riskTagUrl\n}\n\nfragment feedContentWithLiveInfo on Feed {\n  type\n  author {\n    id\n    name\n    headerUrl\n    following\n    livingInfo\n    headerUrls {\n      url\n      __typename\n    }\n    verifiedDetail {\n      description\n      iconType\n      newVerified\n      musicCompany\n      type\n      __typename\n    }\n    __typename\n  }\n  photo {\n    ...photoContent\n    ...recoPhotoFragment\n    __typename\n  }\n  canAddComment\n  llsid\n  status\n  authorStatement {\n    content\n    type\n    riskStyleType\n    __typename\n  }\n  currentPcursor\n  tags {\n    type\n    name\n    __typename\n  }\n  __typename\n}\n\nquery visionProfilePhotoList($pcursor: String, $userId: String, $page: String, $webPageArea: String, $profile_referer: String) {\n  visionProfilePhotoList(pcursor: $pcursor, userId: $userId, page: $page, webPageArea: $webPageArea, profile_referer: $profile_referer) {\n    result\n    llsid\n    webPageArea\n    feeds {\n      ...feedContentWithLiveInfo\n      __typename\n    }\n    hostName\n    pcursor\n    __typename\n  }\n}\n";
+  var GQL_LIKE_DATA = "fragment photoContent on PhotoEntity {\n  __typename\n  id\n  duration\n  caption\n  originCaption\n  likeCount\n  viewCount\n  commentCount\n  realLikeCount\n  coverUrl\n  photoUrl\n  photoH265Url\n  manifest\n  manifestH265\n  videoResource\n  coverUrls {\n    url\n    __typename\n  }\n  timestamp\n  expTag\n  animatedCoverUrl\n  distance\n  disableSensitivePhoto\n  videoRatio\n  liked\n  stereoType\n  profileUserTopPhoto\n  musicBlocked\n  riskTagContent\n  riskTagUrl\n}\n\nfragment recoPhotoFragment on recoPhotoEntity {\n  __typename\n  id\n  duration\n  caption\n  originCaption\n  likeCount\n  viewCount\n  commentCount\n  realLikeCount\n  coverUrl\n  photoUrl\n  photoH265Url\n  manifest\n  manifestH265\n  videoResource\n  coverUrls {\n    url\n    __typename\n  }\n  timestamp\n  expTag\n  animatedCoverUrl\n  distance\n  videoRatio\n  liked\n  stereoType\n  profileUserTopPhoto\n  musicBlocked\n  riskTagContent\n  riskTagUrl\n}\n\nfragment feedContentWithLiveInfo on Feed {\n  type\n  author {\n    id\n    name\n    headerUrl\n    following\n    livingInfo\n    headerUrls {\n      url\n      __typename\n    }\n    verifiedDetail {\n      description\n      iconType\n      newVerified\n      musicCompany\n      type\n      __typename\n    }\n    __typename\n  }\n  photo {\n    ...photoContent\n    ...recoPhotoFragment\n    __typename\n  }\n  canAddComment\n  llsid\n  status\n  authorStatement {\n    content\n    type\n    riskStyleType\n    __typename\n  }\n  currentPcursor\n  tags {\n    type\n    name\n    __typename\n  }\n  __typename\n}\n\nfragment photoResult on PhotoResult {\n  result\n  llsid\n  expTag\n  serverExpTag\n  pcursor\n  feeds {\n    ...feedContentWithLiveInfo\n    __typename\n  }\n  webPageArea\n  __typename\n}\n\nquery likeDataQuery($pcursor: String, $page: String, $token: String, $st: Long) {\n  likeData(pcursor: $pcursor, page: $page, token: $token, st: $st) {\n    ...photoResult\n    __typename\n  }\n}\n";
+
+  // src/plugin.ts
+  var ORIGIN = "https://www.kuaishou.com";
+  var HOST = "www.kuaishou.com";
+  var UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+  var CAPABILITIES = { "flare.datasource.timeline/v1": ["page"] };
+  var STORE = "kuaishouFollowing";
+  function fail(code, key, message) {
+    throw flare.error({ code, message: { key, value: message } });
+  }
+  function asObj(v) {
+    return typeof v === "object" && v !== null && !Array.isArray(v) ? v : void 0;
+  }
+  function arr(v) {
+    return Array.isArray(v) ? v : [];
+  }
+  function str(v) {
+    return typeof v === "string" ? v : v == null ? "" : String(v);
+  }
+  function numeric(v) {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : void 0;
+  }
+  function https(v) {
+    const s = str(v);
+    return s.startsWith("https://") ? s : s.startsWith("//") ? "https:" + s : void 0;
+  }
+  function cookiesFromCredential(raw) {
+    const obj = asObj(raw);
+    return arr(obj?.cookies).map(asObj).filter(Boolean).map((c) => ({ name: str(c.name), value: str(c.value) })).filter((c) => c.name && c.value);
+  }
+  function cookieValue(cookies, name) {
+    return cookies.find((c) => c.name === name)?.value || "";
+  }
+  async function readSession(context) {
+    if (context.scope !== "account" || !context.credentialAvailable) return [];
+    try {
+      return cookiesFromCredential(await flare.credential.read());
+    } catch {
+      return [];
+    }
+  }
+  async function updateCookies(headers, context) {
+    if (context.scope !== "account" || !context.credentialAvailable) return;
+    try {
+      const updates = [];
+      for (const [k, vals] of Object.entries(headers || {})) {
+        if (k.toLowerCase() !== "set-cookie") continue;
+        for (const line of vals) {
+          const m = /^([^=;\s]+)=([^;]*)/.exec(line);
+          if (m && m[1] && m[2]) updates.push({ name: m[1], value: m[2] });
+        }
+      }
+      if (!updates.length) return;
+      const existing = cookiesFromCredential(await flare.credential.read());
+      const map = new Map(existing.map((c) => [c.name, c.value]));
+      for (const c of updates) map.set(c.name, c.value);
+      await flare.credential.replace({ cookies: [...map.entries()].map(([name, value]) => ({ name, value })) });
+    } catch {
+    }
+  }
+  async function graphql(operationName, variables, query, cookies, referer = ORIGIN + "/myFollow", context) {
+    const res = await flare.http.request({
+      method: "POST",
+      url: ORIGIN + "/graphql",
+      cookies: cookies.map((c) => ({ name: c.name, value: c.value })),
+      headers: {
+        "User-Agent": UA,
+        Accept: "*/*",
+        "Accept-Language": "zh-CN,zh;q=0.9",
+        "Content-Type": "application/json",
+        Origin: ORIGIN,
+        Referer: referer,
+        "Sec-Fetch-Site": "same-origin",
+        "Sec-Fetch-Mode": "cors",
+        "Sec-Fetch-Dest": "empty"
+      },
+      body: { type: "text", value: JSON.stringify({ operationName, variables, query }), contentType: "application/json" },
+      timeoutMillis: 25e3
+    });
+    if (context) await updateCookies(res.headers, context);
+    if (res.status < 200 || res.status >= 300) fail("Remote", "error.http", `\u5FEB\u624B\u8BF7\u6C42\u5931\u8D25\uFF08HTTP ${res.status}\uFF09`);
+    if (!res.body.trim()) fail("Remote", "error.empty", "\u5FEB\u624B\u8FD4\u56DE\u7A7A\u5185\u5BB9\uFF0C\u767B\u5F55\u6001\u53EF\u80FD\u5DF2\u5931\u6548");
+    let parsed;
+    try {
+      parsed = asObj(JSON.parse(res.body)) || {};
+    } catch {
+      fail("InvalidResponse", "error.json", "\u5FEB\u624B\u54CD\u5E94\u4E0D\u662F\u6709\u6548 JSON");
+    }
+    const errors = arr(parsed.errors);
+    if (errors.length) {
+      const msg = str(asObj(errors[0])?.message || "GraphQL error");
+      if (/login|登录/i.test(msg)) fail("AuthenticationRequired", "error.sessionExpired", "\u5FEB\u624B\u767B\u5F55\u5DF2\u5931\u6548\uFF0C\u8BF7\u91CD\u65B0\u767B\u5F55");
+      fail("Remote", "error.graphql", `\u5FEB\u624B GraphQL \u9519\u8BEF\uFF1A${msg}`);
+    }
+    return asObj(parsed.data) || {};
+  }
+  function mapProfile(user) {
+    const id = str(user.eid || user.id || user.userId);
+    return {
+      key: { id, host: HOST },
+      handle: str(user.userId || id),
+      displayName: str(user.name || "\u5FEB\u624B\u7528\u6237"),
+      avatarUrl: https(user.avatar),
+      url: `${ORIGIN}/profile/${id}`
+    };
+  }
+  async function fetchSelf(cookies, context) {
+    try {
+      const data = await graphql("userInfoQuery", {}, GQL_USER_INFO, cookies, ORIGIN + "/myFollow", context);
+      const user = asObj(data.userInfo);
+      if (!user || !str(user.eid || user.id || user.userId)) return void 0;
+      return mapProfile(user);
+    } catch {
+      return void 0;
+    }
+  }
+  function authToken(cookies) {
+    return cookieValue(cookies, "kuaishou.web.cp.api_ph") || cookieValue(cookies, "kuaishou.web.api_ph") || cookieValue(cookies, "kuaishou.server.web_ph") || "";
+  }
+  async function fetchFollowing(cookies) {
+    const users = [];
+    const seen = /* @__PURE__ */ new Set();
+    let pcursor = "";
+    const token = authToken(cookies);
+    for (let page = 0; page < 10; page++) {
+      const variables = { token, st: Date.now(), page: "follow" };
+      if (pcursor) variables.pcursor = pcursor;
+      const data = await graphql("likeDataQuery", variables, GQL_LIKE_DATA, cookies, ORIGIN + "/myFollow");
+      const like = asObj(data.likeData) || {};
+      for (const raw of arr(like.feeds)) {
+        const a = asObj(asObj(raw)?.author);
+        if (!a) continue;
+        const id = str(a.id || a.eid);
+        if (!id || seen.has(id)) continue;
+        seen.add(id);
+        users.push({ id, name: str(a.name || id), avatar: https(a.headerUrl) || https(arr(a.headerUrls)[0]?.url) });
+      }
+      const next = str(like.pcursor);
+      if (!next || next === "no_more" || next === pcursor || !arr(like.feeds).length) break;
+      pcursor = next;
+    }
+    return users;
+  }
+  async function saveFollowing(owner, users, updatedAt) {
+    if (!flare.storage?.open) return;
+    await flare.storage.open(STORE).write({ set: { [owner]: { users, updatedAt } } });
+  }
+  async function readFollowing(owner) {
+    if (!flare.storage?.open) return [];
+    try {
+      const snap = await flare.storage.open(STORE).read();
+      const entry = asObj(snap.values?.[owner]);
+      return arr(entry?.users).map(asObj).filter(Boolean).map((u) => ({ id: str(u.id), name: str(u.name), avatar: str(u.avatar) || void 0 })).filter((u) => u.id);
+    } catch {
+      return [];
+    }
+  }
+  function pickVideoUrl(photo) {
+    const direct = https(photo.photoUrl) || https(photo.photoH265Url);
+    if (direct) return direct;
+    for (const manifest of [photo.manifest, photo.manifestH265]) {
+      for (const set of arr(asObj(manifest)?.adaptationSet)) {
+        const reps = arr(asObj(set)?.representation);
+        for (const rep of reps) {
+          const u = https(asObj(rep)?.url) || https(arr(asObj(rep)?.backupUrl)[0]);
+          if (u) return u;
+        }
+      }
+    }
+    return void 0;
+  }
+  function mapPost(rawFeed) {
+    const feed = asObj(rawFeed) || {};
+    const photo = asObj(feed.photo);
+    if (!photo) return void 0;
+    const id = str(photo.id);
+    if (!id) return void 0;
+    const author = asObj(feed.author) || {};
+    const cover = https(photo.coverUrl) || https(arr(photo.coverUrls)[0]?.url);
+    const video = pickVideoUrl(photo);
+    const ts = numeric(photo.timestamp) || 0;
+    const media = [];
+    if (video) media.push({ id, type: "video", url: video, previewUrl: cover, width: numeric(photo.width), height: numeric(photo.height), durationMillis: numeric(photo.duration) });
+    else if (cover) media.push({ id, type: "image", url: cover, previewUrl: cover });
+    return {
+      key: { id, host: HOST },
+      author: mapProfile(author),
+      createdAt: new Date(ts > 1e12 ? ts : ts * 1e3 || Date.now()).toISOString(),
+      content: { format: "plain", value: str(photo.caption) || "\uFF08\u65E0\u6B63\u6587\uFF09" },
+      url: `${ORIGIN}/short-video/${id}`,
+      detailType: "link",
+      media: media.length ? media : void 0,
+      repliesCount: numeric(photo.commentCount),
+      favouritesCount: numeric(photo.likeCount),
+      repostsCount: void 0
+    };
+  }
+  async function fetchAuthorPosts(user, cookies) {
+    try {
+      const data = await graphql("visionProfilePhotoList", { userId: user.id, pcursor: "", page: "profile" }, GQL_PROFILE_PHOTO_LIST, cookies, `${ORIGIN}/profile/${user.id}`);
+      const page = asObj(data.visionProfilePhotoList) || {};
+      return arr(page.feeds).slice(0, 3).map(mapPost).filter((p) => Boolean(p));
+    } catch {
+      return [];
+    }
+  }
+  async function timelinePage(page, context) {
+    const owner = context.accountId || "local";
+    const cookies = await readSession(context);
+    let users = await readFollowing(owner);
+    if (!users.length) {
+      try {
+        users = await fetchFollowing(cookies);
+        if (users.length) await saveFollowing(owner, users, Date.now()).catch(() => void 0);
+      } catch {
+      }
+    }
+    if (!users.length) return { items: [], endReached: true };
+    const batch = Math.max(1, Math.min(page.limit || 8, 10));
+    const start = page.direction === "older" ? Math.max(0, parseInt(page.cursor || "0", 10) || 0) : 0;
+    const slice = users.slice(start, start + batch);
+    const posts = [];
+    for (const user of slice) posts.push(...await fetchAuthorPosts(user, cookies));
+    posts.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    const next = start + slice.length;
+    return { items: posts.map((post) => ({ type: "post", post })), olderCursor: next < users.length ? String(next) : void 0, endReached: next >= users.length };
+  }
+  defineFlareSocialPlugin({
+    login: {
+      browser: {
+        begin() {
+          return { type: "webCookie", startUrl: ORIGIN + "/" };
+        },
+        async check(request, context) {
+          const probe = context.origin + "/";
+          const rawCookies = request.cookies.cookies.filter((c) => c.value && (c.sourceUrl === probe || c.sourceUrl.startsWith(context.origin)));
+          const cookies = rawCookies.map(({ name, value }) => ({ name, value }));
+          if (!cookieValue(cookies, "kuaishou.server.web_st") && !cookieValue(cookies, "passToken")) return { type: "pending" };
+          const profile = await fetchSelf(cookies, context);
+          if (!profile) return { type: "pending" };
+          try {
+            const following = await fetchFollowing(cookies);
+            if (following.length) await saveFollowing(profile.key.id, following, Date.now());
+          } catch {
+          }
+          const map = /* @__PURE__ */ new Map();
+          for (const c of cookies) map.set(c.name, c.value);
+          return {
+            type: "success",
+            value: {
+              accountId: profile.key.id,
+              origin: context.origin,
+              credential: { cookies: [...map.entries()].map(([name, value]) => ({ name, value })) },
+              profile,
+              capabilities: CAPABILITIES
+            }
+          };
+        }
+      }
+    },
+    capabilities: {
+      accountCapabilities: { negotiate: () => ({ capabilities: CAPABILITIES }) },
+      timeline: { async page({ page }, context) {
+        return timelinePage(page, context);
+      } }
+    }
+  });
+})();

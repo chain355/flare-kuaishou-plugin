@@ -1,0 +1,113 @@
+{
+  "$schema": "https://unpkg.com/flare-plugin-sdk@0.1.0-beta.13/skill/flare-plugin/manifest.schema.json",
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "dev.maxlec.kuaishou",
+  "version": "0.1.0",
+  "defaultLocale": "zh-Hans",
+  "name": {
+    "key": "plugin.name",
+    "fallback": "快手关注"
+  },
+  "description": {
+    "key": "plugin.description",
+    "fallback": "首次登录拉取关注列表，之后从本地关注列表刷新作品时间线"
+  },
+  "permissions": {
+    "mediaNetwork": true
+  },
+  "platform": {
+    "id": "kuaishou",
+    "name": {
+      "key": "platform.name",
+      "fallback": "快手"
+    },
+    "recommendedOrigins": [
+      {
+        "origin": "https://www.kuaishou.com",
+        "name": {
+          "key": "platform.name",
+          "fallback": "快手"
+        },
+        "description": {
+          "key": "plugin.description",
+          "fallback": "首次登录拉取关注列表，之后从本地关注列表刷新作品时间线"
+        }
+      }
+    ],
+    "allowCustomOrigin": false,
+    "loginMethods": [
+      {
+        "id": "browser",
+        "interaction": "WebCookie",
+        "title": {
+          "key": "login.browser.title",
+          "fallback": "在浏览器中登录快手"
+        },
+        "cookie": {
+          "startUrl": "https://www.kuaishou.com/",
+          "probes": [
+            {
+              "url": "$accountOrigin/",
+              "cookies": [
+                {
+                  "name": "kuaishou.server.web_st",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.server.web_ph",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.cp.api_ph",
+                  "required": false
+                },
+                {
+                  "name": "passToken",
+                  "required": false
+                },
+                {
+                  "name": "userId",
+                  "required": false
+                },
+                {
+                  "name": "kwfv1",
+                  "required": false
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "capabilities": {
+      "flare.datasource.timeline/v1": {
+        "operations": {
+          "page": {
+            "directions": [
+              "refresh",
+              "older"
+            ]
+          }
+        }
+      },
+      "flare.datasource.account-capabilities/v1": {
+        "operations": {
+          "negotiate": {}
+        }
+      }
+    },
+    "timelines": [
+      {
+        "id": "following",
+        "title": {
+          "key": "timeline.following.title",
+          "fallback": "关注（本地列表）"
+        },
+        "icon": "Home",
+        "display": "List",
+        "defaultForNewAccount": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,222 @@
+import { GQL_LIKE_DATA, GQL_PROFILE_PHOTO_LIST, GQL_USER_INFO } from "./queries";
+
+const ORIGIN = "https://www.kuaishou.com";
+const HOST = "www.kuaishou.com";
+const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+const CAPABILITIES = { "flare.datasource.timeline/v1": ["page"] };
+const STORE = "kuaishouFollowing";
+
+type Cookie = { name: string; value: string };
+type FollowUser = { id: string; name: string; avatar?: string };
+
+function fail(code: string, key: string, message: string): never {
+  throw flare.error({ code: code as any, message: { key, value: message } } as any);
+}
+function asObj(v: unknown): Record<string, any> | undefined {
+  return typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, any>) : undefined;
+}
+function arr(v: unknown): any[] { return Array.isArray(v) ? v : []; }
+function str(v: unknown): string { return typeof v === "string" ? v : v == null ? "" : String(v); }
+function numeric(v: any): number | undefined { const n = Number(v); return Number.isFinite(n) ? n : undefined; }
+function https(v: unknown): string | undefined { const s = str(v); return s.startsWith("https://") ? s : s.startsWith("//") ? "https:" + s : undefined; }
+function cookiesFromCredential(raw: unknown): Cookie[] {
+  const obj = asObj(raw);
+  return arr(obj?.cookies).map(asObj).filter(Boolean).map((c: any) => ({ name: str(c.name), value: str(c.value) })).filter((c) => c.name && c.value);
+}
+function cookieValue(cookies: Cookie[], name: string): string {
+  return cookies.find((c) => c.name === name)?.value || "";
+}
+async function readSession(context: PluginInvocationContextV1): Promise<Cookie[]> {
+  if (context.scope !== "account" || !context.credentialAvailable) return [];
+  try { return cookiesFromCredential(await flare.credential.read()); } catch { return []; }
+}
+async function updateCookies(headers: Record<string, string[]>, context: PluginInvocationContextV1): Promise<void> {
+  if (context.scope !== "account" || !context.credentialAvailable) return;
+  try {
+    const updates: Cookie[] = [];
+    for (const [k, vals] of Object.entries(headers || {})) {
+      if (k.toLowerCase() !== "set-cookie") continue;
+      for (const line of vals) {
+        const m = /^([^=;\s]+)=([^;]*)/.exec(line);
+        if (m && m[1] && m[2]) updates.push({ name: m[1], value: m[2] });
+      }
+    }
+    if (!updates.length) return;
+    const existing = cookiesFromCredential(await flare.credential.read());
+    const map = new Map(existing.map((c) => [c.name, c.value]));
+    for (const c of updates) map.set(c.name, c.value);
+    await flare.credential.replace({ cookies: [...map.entries()].map(([name, value]) => ({ name, value })) });
+  } catch { /* best effort */ }
+}
+
+async function graphql(operationName: string, variables: Record<string, unknown>, query: string, cookies: Cookie[], referer = ORIGIN + "/myFollow", context?: PluginInvocationContextV1): Promise<Record<string, any>> {
+  const res = await flare.http.request({
+    method: "POST", url: ORIGIN + "/graphql",
+    cookies: cookies.map((c) => ({ name: c.name, value: c.value })),
+    headers: {
+      "User-Agent": UA, Accept: "*/*", "Accept-Language": "zh-CN,zh;q=0.9", "Content-Type": "application/json",
+      Origin: ORIGIN, Referer: referer, "Sec-Fetch-Site": "same-origin", "Sec-Fetch-Mode": "cors", "Sec-Fetch-Dest": "empty",
+    },
+    body: { type: "text", value: JSON.stringify({ operationName, variables, query }), contentType: "application/json" },
+    timeoutMillis: 25000,
+  });
+  if (context) await updateCookies(res.headers, context);
+  if (res.status < 200 || res.status >= 300) fail("Remote", "error.http", `快手请求失败（HTTP ${res.status}）`);
+  if (!res.body.trim()) fail("Remote", "error.empty", "快手返回空内容，登录态可能已失效");
+  let parsed: Record<string, any>;
+  try { parsed = asObj(JSON.parse(res.body)) || {}; } catch { fail("InvalidResponse", "error.json", "快手响应不是有效 JSON"); }
+  const errors = arr(parsed.errors);
+  if (errors.length) {
+    const msg = str(asObj(errors[0])?.message || "GraphQL error");
+    if (/login|登录/i.test(msg)) fail("AuthenticationRequired", "error.sessionExpired", "快手登录已失效，请重新登录");
+    fail("Remote", "error.graphql", `快手 GraphQL 错误：${msg}`);
+  }
+  return asObj(parsed.data) || {};
+}
+
+function mapProfile(user: any): ProfileV1 {
+  const id = str(user.eid || user.id || user.userId);
+  return {
+    key: { id, host: HOST }, handle: str(user.userId || id), displayName: str(user.name || "快手用户"),
+    avatarUrl: https(user.avatar), url: `${ORIGIN}/profile/${id}`,
+  };
+}
+async function fetchSelf(cookies: Cookie[], context?: PluginInvocationContextV1): Promise<ProfileV1 | undefined> {
+  try {
+    const data = await graphql("userInfoQuery", {}, GQL_USER_INFO, cookies, ORIGIN + "/myFollow", context);
+    const user = asObj(data.userInfo);
+    if (!user || !str(user.eid || user.id || user.userId)) return undefined;
+    return mapProfile(user);
+  } catch { return undefined; }
+}
+
+function authToken(cookies: Cookie[]): string {
+  return cookieValue(cookies, "kuaishou.web.cp.api_ph") || cookieValue(cookies, "kuaishou.web.api_ph") || cookieValue(cookies, "kuaishou.server.web_ph") || "";
+}
+async function fetchFollowing(cookies: Cookie[]): Promise<FollowUser[]> {
+  const users: FollowUser[] = []; const seen = new Set<string>();
+  let pcursor = "";
+  const token = authToken(cookies);
+  for (let page = 0; page < 10; page++) {
+    const variables: Record<string, unknown> = { token, st: Date.now(), page: "follow" };
+    if (pcursor) variables.pcursor = pcursor;
+    const data = await graphql("likeDataQuery", variables, GQL_LIKE_DATA, cookies, ORIGIN + "/myFollow");
+    const like = asObj(data.likeData) || {};
+    for (const raw of arr(like.feeds)) {
+      const a = asObj(asObj(raw)?.author); if (!a) continue;
+      const id = str(a.id || a.eid); if (!id || seen.has(id)) continue; seen.add(id);
+      users.push({ id, name: str(a.name || id), avatar: https(a.headerUrl) || https(arr(a.headerUrls)[0]?.url) });
+    }
+    const next = str(like.pcursor);
+    if (!next || next === "no_more" || next === pcursor || !arr(like.feeds).length) break;
+    pcursor = next;
+  }
+  return users;
+}
+async function saveFollowing(owner: string, users: FollowUser[], updatedAt: number): Promise<void> {
+  if (!flare.storage?.open) return;
+  await flare.storage.open(STORE).write({ set: { [owner]: { users, updatedAt } as JsonValue } });
+}
+async function readFollowing(owner: string): Promise<FollowUser[]> {
+  if (!flare.storage?.open) return [];
+  try {
+    const snap = await flare.storage.open(STORE).read();
+    const entry = asObj(snap.values?.[owner]);
+    return arr(entry?.users).map(asObj).filter(Boolean).map((u: any) => ({ id: str(u.id), name: str(u.name), avatar: str(u.avatar) || undefined })).filter((u) => u.id);
+  } catch { return []; }
+}
+
+function pickVideoUrl(photo: any): string | undefined {
+  const direct = https(photo.photoUrl) || https(photo.photoH265Url);
+  if (direct) return direct;
+  for (const manifest of [photo.manifest, photo.manifestH265]) {
+    for (const set of arr(asObj(manifest)?.adaptationSet)) {
+      const reps = arr(asObj(set)?.representation);
+      for (const rep of reps) {
+        const u = https(asObj(rep)?.url) || https(arr(asObj(rep)?.backupUrl)[0]);
+        if (u) return u;
+      }
+    }
+  }
+  return undefined;
+}
+function mapPost(rawFeed: any): PostV1 | undefined {
+  const feed = asObj(rawFeed) || {};
+  const photo = asObj(feed.photo); if (!photo) return undefined;
+  const id = str(photo.id); if (!id) return undefined;
+  const author = asObj(feed.author) || {};
+  const cover = https(photo.coverUrl) || https(arr(photo.coverUrls)[0]?.url);
+  const video = pickVideoUrl(photo);
+  const ts = numeric(photo.timestamp) || 0;
+  const media: MediaV1[] = [];
+  if (video) media.push({ id, type: "video", url: video, previewUrl: cover, width: numeric(photo.width), height: numeric(photo.height), durationMillis: numeric(photo.duration) });
+  else if (cover) media.push({ id, type: "image", url: cover, previewUrl: cover });
+  return {
+    key: { id, host: HOST }, author: mapProfile(author), createdAt: new Date(ts > 1e12 ? ts : ts * 1000 || Date.now()).toISOString(),
+    content: { format: "plain", value: str(photo.caption) || "（无正文）" },
+    url: `${ORIGIN}/short-video/${id}`, detailType: "link", media: media.length ? media : undefined,
+    repliesCount: numeric(photo.commentCount), favouritesCount: numeric(photo.likeCount), repostsCount: undefined,
+  };
+}
+
+async function fetchAuthorPosts(user: FollowUser, cookies: Cookie[]): Promise<PostV1[]> {
+  try {
+    const data = await graphql("visionProfilePhotoList", { userId: user.id, pcursor: "", page: "profile" }, GQL_PROFILE_PHOTO_LIST, cookies, `${ORIGIN}/profile/${user.id}`);
+    const page = asObj(data.visionProfilePhotoList) || {};
+    return arr(page.feeds).slice(0, 3).map(mapPost).filter((p): p is PostV1 => Boolean(p));
+  } catch { return []; }
+}
+
+async function timelinePage(page: PageRequestV1, context: PluginInvocationContextV1): Promise<PageV1<TimelineItemV1>> {
+  const owner = context.accountId || "local";
+  const cookies = await readSession(context);
+  let users = await readFollowing(owner);
+  if (!users.length) {
+    try {
+      users = await fetchFollowing(cookies);
+      if (users.length) await saveFollowing(owner, users, Date.now()).catch(() => undefined);
+    } catch { /* keep empty */ }
+  }
+  if (!users.length) return { items: [], endReached: true };
+  const batch = Math.max(1, Math.min(page.limit || 8, 10));
+  const start = page.direction === "older" ? Math.max(0, parseInt(page.cursor || "0", 10) || 0) : 0;
+  const slice = users.slice(start, start + batch);
+  const posts: PostV1[] = [];
+  for (const user of slice) posts.push(...await fetchAuthorPosts(user, cookies));
+  posts.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  const next = start + slice.length;
+  return { items: posts.map((post) => ({ type: "post", post } as TimelineItemV1)), olderCursor: next < users.length ? String(next) : undefined, endReached: next >= users.length };
+}
+
+defineFlareSocialPlugin({
+  login: {
+    browser: {
+      begin() { return { type: "webCookie", startUrl: ORIGIN + "/" }; },
+      async check(request, context) {
+        const probe = context.origin + "/";
+        const rawCookies = request.cookies.cookies.filter((c) => c.value && (c.sourceUrl === probe || c.sourceUrl.startsWith(context.origin)));
+        const cookies = rawCookies.map(({ name, value }) => ({ name, value }));
+        if (!cookieValue(cookies, "kuaishou.server.web_st") && !cookieValue(cookies, "passToken")) return { type: "pending" };
+        const profile = await fetchSelf(cookies, context);
+        if (!profile) return { type: "pending" };
+        try {
+          const following = await fetchFollowing(cookies);
+          if (following.length) await saveFollowing(profile.key.id, following, Date.now());
+        } catch { /* 登录已成功，关注列表留待首次刷新补拉 */ }
+        const map = new Map<string, string>(); for (const c of cookies) map.set(c.name, c.value);
+        return {
+          type: "success",
+          value: {
+            accountId: profile.key.id, origin: context.origin,
+            credential: { cookies: [...map.entries()].map(([name, value]) => ({ name, value })) },
+            profile, capabilities: CAPABILITIES,
+          },
+        };
+      },
+    },
+  },
+  capabilities: {
+    accountCapabilities: { negotiate: () => ({ capabilities: CAPABILITIES }) },
+    timeline: { async page({ page }, context) { return timelinePage(page, context); } },
+  },
+});
