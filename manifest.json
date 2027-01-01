@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "apiVersion": 2,
   "id": "dev.maxlec.kuaishou",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "defaultLocale": "zh-Hans",
   "name": {
     "key": "plugin.name",
@@ -14,7 +14,12 @@
     "fallback": "首次登录拉取关注列表，之后从本地关注列表刷新作品时间线"
   },
   "permissions": {
-    "mediaNetwork": true
+    "mediaNetwork": true,
+    "authOrigins": [
+      "https://passport.kuaishou.com",
+      "https://id.kuaishou.com",
+      "https://m.kuaishou.com"
+    ]
   },
   "platform": {
     "id": "kuaishou",
@@ -45,10 +50,111 @@
           "fallback": "在浏览器中登录快手"
         },
         "cookie": {
-          "startUrl": "$accountOrigin/",
+          "startUrl": "https://passport.kuaishou.com/pc/account/login/?sid=kuaishou.web.cp.api&callback=https%3A%2F%2Fwww.kuaishou.com%2F",
           "probes": [
             {
               "url": "$accountOrigin/",
+              "cookies": [
+                {
+                  "name": "kuaishou.server.web_st",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.server.web_ph",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.server.web.at",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.cp.api_ph",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.api_ph",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.at",
+                  "required": false
+                },
+                {
+                  "name": "passToken",
+                  "required": false
+                },
+                {
+                  "name": "userId",
+                  "required": false
+                },
+                {
+                  "name": "kwfv1",
+                  "required": false
+                },
+                {
+                  "name": "kpf",
+                  "required": false
+                },
+                {
+                  "name": "clientid",
+                  "required": false
+                },
+                {
+                  "name": "did",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.live.web_st",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.live.web_ph",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.live.web.at",
+                  "required": false
+                },
+                {
+                  "name": "ttwid",
+                  "required": false
+                },
+                {
+                  "name": "abm",
+                  "required": false
+                },
+                {
+                  "name": "kpn",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.server.web_day",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.server.web_title",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.cp.api_st",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.cp.api_at",
+                  "required": false
+                },
+                {
+                  "name": "ksWebToken",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.server.web_st",
+                  "required": false
+                }
+              ]
+            },
+            {
+              "url": "https://passport.kuaishou.com/",
               "cookies": [
                 {
                   "name": "kuaishou.server.web_st",
