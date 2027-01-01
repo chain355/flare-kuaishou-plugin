@@ -3,7 +3,10 @@ import { GQL_LIKE_DATA, GQL_PROFILE_PHOTO_LIST, GQL_USER_INFO } from "./queries"
 const ORIGIN = "https://www.kuaishou.com";
 const HOST = "www.kuaishou.com";
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
-const CAPABILITIES = { "flare.datasource.timeline/v1": ["page"] };
+const CAPABILITIES = {
+  "flare.datasource.timeline/v1": ["page"],
+  "flare.datasource.profile/v1": ["byId", "byHandle", "timeline"],
+};
 const STORE = "kuaishouFollowing";
 
 type Cookie = { name: string; value: string };
@@ -105,7 +108,7 @@ async function fetchFollowing(cookies: Cookie[]): Promise<FollowUser[]> {
     const like = asObj(data.likeData) || {};
     for (const raw of arr(like.feeds)) {
       const a = asObj(asObj(raw)?.author); if (!a) continue;
-      const id = str(a.id || a.eid); if (!id || seen.has(id)) continue; seen.add(id);
+      const id = str(a.eid || a.id); if (!id || seen.has(id)) continue; seen.add(id);
       users.push({ id, name: str(a.name || id), avatar: https(a.headerUrl) || https(arr(a.headerUrls)[0]?.url) });
     }
     const next = str(like.pcursor);
@@ -189,10 +192,48 @@ async function timelinePage(page: PageRequestV1, context: PluginInvocationContex
   return { items: posts.map((post) => ({ type: "post", post } as TimelineItemV1)), olderCursor: next < users.length ? String(next) : undefined, endReached: next >= users.length };
 }
 
+async function fetchProfileById(id: string, cookies: Cookie[], context?: PluginInvocationContextV1): Promise<ProfileV1> {
+  try {
+    const data = await graphql("visionProfilePhotoList", { userId: id, pcursor: "", page: "profile" }, GQL_PROFILE_PHOTO_LIST, cookies, `${ORIGIN}/profile/${id}`, context);
+    const page = asObj(data.visionProfilePhotoList) || {};
+    const author = asObj(asObj(arr(page.feeds)[0])?.author);
+    if (author) {
+      const mapped = mapProfile(author);
+      return { ...mapped, key: { id, host: HOST }, url: `${ORIGIN}/profile/${id}` };
+    }
+  } catch { /* fall through to local cache */ }
+  const users = await readFollowing(context?.accountId || "local");
+  const hit = users.find((u) => u.id === id || u.name === id);
+  if (hit) {
+    return { key: { id, host: HOST }, handle: id, displayName: hit.name || "快手用户", avatarUrl: hit.avatar, url: `${ORIGIN}/profile/${id}` };
+  }
+  if (context) {
+    const self = await fetchSelf(cookies, context);
+    if (self && (self.key.id === id || self.handle === id)) return self;
+  }
+  fail("NotFound", "error.userNotFound", "快手用户不存在或暂时无法访问");
+}
+
+async function profileTimelinePage(request: ProfileTimelineRequestV1, context: PluginInvocationContextV1): Promise<PageV1<TimelineItemV1>> {
+  const cookies = await readSession(context);
+  const cursor = request.page.direction === "refresh" ? "" : str(request.page.cursor);
+  const data = await graphql("visionProfilePhotoList", { userId: request.profile.id, pcursor: cursor, page: "profile" },
+    GQL_PROFILE_PHOTO_LIST, cookies, `${ORIGIN}/profile/${request.profile.id}`, context);
+  const page = asObj(data.visionProfilePhotoList) || {};
+  const posts = arr(page.feeds).map(mapPost).filter((p): p is PostV1 => Boolean(p));
+  const next = str(page.pcursor);
+  const more = Boolean(next) && next !== "no_more" && next !== cursor;
+  return {
+    items: posts.map((post) => ({ type: "post", post } as TimelineItemV1)),
+    olderCursor: more ? next : undefined,
+    endReached: !more,
+  };
+}
+
 defineFlareSocialPlugin({
   login: {
     browser: {
-      begin() { return { type: "webCookie", startUrl: "https://passport.kuaishou.com/pc/account/login/?sid=kuaishou.web.cp.api&callback=https%3A%2F%2Fwww.kuaishou.com%2F" }; },
+      begin() { return { type: "webCookie", startUrl: "https://passport.kuaishou.com/pc/account/login/?sid=kuaishou.web.cp.api&callback=https%3A%2F%2Fkuaishou.com%2F" }; },
       async check(request, context) {
         const cookies = request.cookies.cookies
           .filter((c) => Boolean(c.value))
@@ -229,5 +270,15 @@ defineFlareSocialPlugin({
   capabilities: {
     accountCapabilities: { negotiate: () => ({ capabilities: CAPABILITIES }) },
     timeline: { async page({ page }, context) { return timelinePage(page, context); } },
+    profile: {
+      async byId(request, context) { return fetchProfileById(request.key.id, await readSession(context), context); },
+      async byHandle(request, context) {
+        const cookies = await readSession(context);
+        const users = await readFollowing(context.accountId || "local");
+        const hit = users.find((u) => u.id === request.handle || u.name === request.handle);
+        return fetchProfileById(hit?.id || request.handle, cookies, context);
+      },
+      async timeline(request, context) { return profileTimelinePage(request, context); },
+    },
   },
 });
