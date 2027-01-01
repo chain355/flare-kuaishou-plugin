@@ -198,8 +198,13 @@ defineFlareSocialPlugin({
           .filter((c) => Boolean(c.value))
           .map(({ name, value }) => ({ name, value }));
         if (!cookies.length) return { type: "pending" };
-        // 登录过程中 Cookie 会分批写入；捕获到已登录 Cookie 即返回账号，资料接口失败时使用本地兜底资料。
+        // 游客态也会写入 did/kwfv1 等 Cookie，必须等到真正的登录凭据（passToken）出现才返回，
+        // 否则登录页刚打开就会误判成功并自动退回账号列表。
+        const hasLoginCookie =
+          Boolean(cookieValue(cookies, "passToken")) &&
+          Boolean(cookieValue(cookies, "userId") || cookieValue(cookies, "kuaishou.server.web_st") || cookieValue(cookies, "kuaishou.web.cp.api_ph"));
         const fetched = await fetchSelf(cookies, context);
+        if (!fetched && !hasLoginCookie) return { type: "pending" };
         const uid = cookieValue(cookies, "userId") || cookieValue(cookies, "kuaishou.web.cp.api_ph") || "kuaishou-local";
         const profile: ProfileV1 = fetched || {
           key: { id: uid, host: HOST }, handle: uid, displayName: "快手关注",
