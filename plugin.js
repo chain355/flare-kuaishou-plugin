@@ -77,6 +77,7 @@
         "Content-Type": "application/json",
         Origin: ORIGIN,
         Referer: referer,
+        ...cookieValue(cookies, "kwfv1") ? { kww: cookieValue(cookies, "kwfv1") } : {},
         "Sec-Fetch-Site": "same-origin",
         "Sec-Fetch-Mode": "cors",
         "Sec-Fetch-Dest": "empty"
@@ -242,7 +243,7 @@
           const probe = context.origin + "/";
           const rawCookies = request.cookies.cookies.filter((c) => c.value && (c.sourceUrl === probe || c.sourceUrl.startsWith(context.origin)));
           const cookies = rawCookies.map(({ name, value }) => ({ name, value }));
-          if (!cookieValue(cookies, "kuaishou.server.web_st") && !cookieValue(cookies, "passToken")) return { type: "pending" };
+          if (!cookies.length) return { type: "pending" };
           const profile = await fetchSelf(cookies, context);
           if (!profile) return { type: "pending" };
           try {

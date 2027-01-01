@@ -55,7 +55,8 @@ async function graphql(operationName: string, variables: Record<string, unknown>
     cookies: cookies.map((c) => ({ name: c.name, value: c.value })),
     headers: {
       "User-Agent": UA, Accept: "*/*", "Accept-Language": "zh-CN,zh;q=0.9", "Content-Type": "application/json",
-      Origin: ORIGIN, Referer: referer, "Sec-Fetch-Site": "same-origin", "Sec-Fetch-Mode": "cors", "Sec-Fetch-Dest": "empty",
+      Origin: ORIGIN, Referer: referer, ...(cookieValue(cookies, "kwfv1") ? { kww: cookieValue(cookies, "kwfv1") } : {}),
+      "Sec-Fetch-Site": "same-origin", "Sec-Fetch-Mode": "cors", "Sec-Fetch-Dest": "empty",
     },
     body: { type: "text", value: JSON.stringify({ operationName, variables, query }), contentType: "application/json" },
     timeoutMillis: 25000,
@@ -196,7 +197,8 @@ defineFlareSocialPlugin({
         const probe = context.origin + "/";
         const rawCookies = request.cookies.cookies.filter((c) => c.value && (c.sourceUrl === probe || c.sourceUrl.startsWith(context.origin)));
         const cookies = rawCookies.map(({ name, value }) => ({ name, value }));
-        if (!cookieValue(cookies, "kuaishou.server.web_st") && !cookieValue(cookies, "passToken")) return { type: "pending" };
+        if (!cookies.length) return { type: "pending" };
+        // 登录过程中 Cookie 会分批写入，直接向服务端校验当前会话，捕获到有效登录态即自动返回。
         const profile = await fetchSelf(cookies, context);
         if (!profile) return { type: "pending" };
         try {
