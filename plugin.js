@@ -289,7 +289,7 @@
           const cookies = request.cookies.cookies.filter((c) => Boolean(c.value)).map(({ name, value }) => ({ name, value }));
           if (!cookies.length) return { type: "pending" };
           const apiToken = cookieValue(cookies, "kuaishou.web.api_ph") || cookieValue(cookies, "kuaishou.web.cp.api_ph");
-          const hasLoginCookie = Boolean(apiToken) && Boolean(cookieValue(cookies, "passToken") || cookieValue(cookies, "userId") || cookieValue(cookies, "kuaishou.web.api_st") || cookieValue(cookies, "kuaishou.server.web_st") || cookieValue(cookies, "kuaishou.web.cp.api_st"));
+          const hasLoginCookie = Boolean(cookieValue(cookies, "passToken")) && Boolean(cookieValue(cookies, "userId") || apiToken || cookieValue(cookies, "kuaishou.server.web_st")) || Boolean(apiToken) && Boolean(cookieValue(cookies, "userId") || cookieValue(cookies, "kuaishou.web.api_st") || cookieValue(cookies, "kuaishou.web.cp.api_st") || cookieValue(cookies, "kuaishou.server.web_st"));
           const fetched = await fetchSelf(cookies, context);
           if (!fetched && !hasLoginCookie) return { type: "pending" };
           const uid = cookieValue(cookies, "userId") || cookieValue(cookies, "kuaishou.web.cp.api_ph") || "kuaishou-local";

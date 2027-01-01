@@ -244,8 +244,10 @@ defineFlareSocialPlugin({
         // 短信登录成功后可能只下发 web.api 会话 Cookie（没有 passToken），需同时识别 API token 与 userId。
         const apiToken = cookieValue(cookies, "kuaishou.web.api_ph") || cookieValue(cookies, "kuaishou.web.cp.api_ph");
         const hasLoginCookie =
-          Boolean(apiToken) &&
-          Boolean(cookieValue(cookies, "passToken") || cookieValue(cookies, "userId") || cookieValue(cookies, "kuaishou.web.api_st") || cookieValue(cookies, "kuaishou.server.web_st") || cookieValue(cookies, "kuaishou.web.cp.api_st"));
+          (Boolean(cookieValue(cookies, "passToken")) &&
+            Boolean(cookieValue(cookies, "userId") || apiToken || cookieValue(cookies, "kuaishou.server.web_st"))) ||
+          (Boolean(apiToken) &&
+            Boolean(cookieValue(cookies, "userId") || cookieValue(cookies, "kuaishou.web.api_st") || cookieValue(cookies, "kuaishou.web.cp.api_st") || cookieValue(cookies, "kuaishou.server.web_st")));
         const fetched = await fetchSelf(cookies, context);
         if (!fetched && !hasLoginCookie) return { type: "pending" };
         const uid = cookieValue(cookies, "userId") || cookieValue(cookies, "kuaishou.web.cp.api_ph") || "kuaishou-local";
