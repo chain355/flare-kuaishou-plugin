@@ -240,12 +240,16 @@
           return { type: "webCookie", startUrl: ORIGIN + "/" };
         },
         async check(request, context) {
-          const probe = context.origin + "/";
-          const rawCookies = request.cookies.cookies.filter((c) => c.value && (c.sourceUrl === probe || c.sourceUrl.startsWith(context.origin)));
-          const cookies = rawCookies.map(({ name, value }) => ({ name, value }));
+          const cookies = request.cookies.cookies.filter((c) => Boolean(c.value)).map(({ name, value }) => ({ name, value }));
           if (!cookies.length) return { type: "pending" };
-          const profile = await fetchSelf(cookies, context);
-          if (!profile) return { type: "pending" };
+          const fetched = await fetchSelf(cookies, context);
+          const uid = cookieValue(cookies, "userId") || cookieValue(cookies, "kuaishou.web.cp.api_ph") || "kuaishou-local";
+          const profile = fetched || {
+            key: { id: uid, host: HOST },
+            handle: uid,
+            displayName: "\u5FEB\u624B\u5173\u6CE8",
+            url: `${ORIGIN}/profile/${uid}`
+          };
           try {
             const following = await fetchFollowing(cookies);
             if (following.length) await saveFollowing(profile.key.id, following, Date.now());

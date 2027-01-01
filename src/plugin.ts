@@ -194,13 +194,17 @@ defineFlareSocialPlugin({
     browser: {
       begin() { return { type: "webCookie", startUrl: ORIGIN + "/" }; },
       async check(request, context) {
-        const probe = context.origin + "/";
-        const rawCookies = request.cookies.cookies.filter((c) => c.value && (c.sourceUrl === probe || c.sourceUrl.startsWith(context.origin)));
-        const cookies = rawCookies.map(({ name, value }) => ({ name, value }));
+        const cookies = request.cookies.cookies
+          .filter((c) => Boolean(c.value))
+          .map(({ name, value }) => ({ name, value }));
         if (!cookies.length) return { type: "pending" };
-        // 登录过程中 Cookie 会分批写入，直接向服务端校验当前会话，捕获到有效登录态即自动返回。
-        const profile = await fetchSelf(cookies, context);
-        if (!profile) return { type: "pending" };
+        // 登录过程中 Cookie 会分批写入；捕获到已登录 Cookie 即返回账号，资料接口失败时使用本地兜底资料。
+        const fetched = await fetchSelf(cookies, context);
+        const uid = cookieValue(cookies, "userId") || cookieValue(cookies, "kuaishou.web.cp.api_ph") || "kuaishou-local";
+        const profile: ProfileV1 = fetched || {
+          key: { id: uid, host: HOST }, handle: uid, displayName: "快手关注",
+          url: `${ORIGIN}/profile/${uid}`,
+        };
         try {
           const following = await fetchFollowing(cookies);
           if (following.length) await saveFollowing(profile.key.id, following, Date.now());

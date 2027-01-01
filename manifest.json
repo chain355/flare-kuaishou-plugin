@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "apiVersion": 2,
   "id": "dev.maxlec.kuaishou",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "defaultLocale": "zh-Hans",
   "name": {
     "key": "plugin.name",
@@ -100,6 +100,50 @@
                 },
                 {
                   "name": "kuaishou.live.web_st",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.live.web_ph",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.live.web.at",
+                  "required": false
+                },
+                {
+                  "name": "ttwid",
+                  "required": false
+                },
+                {
+                  "name": "abm",
+                  "required": false
+                },
+                {
+                  "name": "kpn",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.server.web_day",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.server.web_title",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.cp.api_st",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.cp.api_at",
+                  "required": false
+                },
+                {
+                  "name": "ksWebToken",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.server.web_st",
                   "required": false
                 }
               ]
