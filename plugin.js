@@ -11,7 +11,7 @@
   // src/plugin.ts
   var ORIGIN = "https://www.kuaishou.com";
   var HOST = "www.kuaishou.com";
-  var UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+  var UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36";
   var CAPABILITIES = {
     "flare.datasource.timeline/v1": ["page"],
     "flare.datasource.profile/v1": ["byId", "byHandle", "timeline"],
@@ -123,19 +123,15 @@
   }
   async function graphql(operationName, variables, query, cookies, referer = ORIGIN + "/myFollow", context) {
     const uniqueCookies = [...new Map(cookies.filter((c) => Boolean(c.value) && /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/.test(c.name) && /^[\x21\x23-\x2b\x2d-\x3a\x3c-\x7e]*$/.test(c.value) && c.value.length <= 16384).map((c) => [c.name, c.value])).entries()].map(([name, value]) => ({ name, value }));
-    const kww = uniqueCookies.find((c) => c.name === "kwfv1")?.value || "";
     const res = await flare.http.request({
       method: "POST",
       url: ORIGIN + "/graphql",
       cookies: uniqueCookies,
       headers: {
         "User-Agent": UA,
-        Accept: "application/json",
-        "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8,zh-TW;q=0.7,ja;q=0.6",
         "Content-Type": "application/json",
         Origin: ORIGIN,
-        Referer: referer,
-        ...kww ? { kww } : {}
+        Referer: ORIGIN + "/"
       },
       body: { type: "json", value: { operationName, query, variables } },
       timeoutMillis: 25e3
@@ -160,7 +156,7 @@
       const result = parsed.result;
       const msg = str(parsed.error_msg || parsed.message || parsed.error);
       if (result === 109 || /no login|未登录|请登录/i.test(msg)) fail("AuthenticationRequired", "error.sessionExpired", "\u5FEB\u624B\u767B\u5F55\u5DF2\u5931\u6548\uFF0C\u8BF7\u91CD\u65B0\u767B\u5F55");
-      fail("AuthenticationRequired", "error.sessionExpired", `\u5FEB\u624B\u7F51\u9875\u767B\u5F55\u6001\u65E0\u6548\uFF08${msg || `result=${str(result) || "missing"}`}\uFF09\uFF0C\u8BF7\u91CD\u65B0\u767B\u5F55\u5E76\u626B\u7801`);
+      fail("Remote", "error.graphql", `\u5FEB\u624B\u7F51\u9875\u767B\u5F55\u6001\u65E0\u6548\uFF08${msg || `result=${str(result) || "missing"}`}\uFF0Ccookies=${uniqueCookies.map((c) => c.name).join(",")}\uFF09`);
     }
     return data;
   }
@@ -573,13 +569,9 @@
           await enrichLoginCookies(map);
           const enriched = [...map.entries()].map(([name, value]) => ({ name, value }));
           const fetched = await fetchSelf(enriched, context);
+          if (!fetched) return { type: "pending" };
           const uid = cookieValue(enriched, "userId") || cookieValue(enriched, "kuaishou.web.cp.api_ph") || cookieValue(enriched, "kuaishou.web.api_ph") || "kuaishou-local";
-          const profile = fetched || {
-            key: { id: uid, host: HOST },
-            handle: uid,
-            displayName: "\u5FEB\u624B\u7528\u6237",
-            url: `${ORIGIN}/profile/${uid}`
-          };
+          const profile = fetched;
           await saveSelfProfile(profile);
           try {
             const following = await fetchFollowing(enriched);

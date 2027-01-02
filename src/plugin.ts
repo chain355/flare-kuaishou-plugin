@@ -2,7 +2,7 @@ import { GQL_COMMENT_LIST, GQL_PROFILE_PHOTO_LIST, GQL_SEARCH_PHOTO, GQL_SEARCH_
 
 const ORIGIN = "https://www.kuaishou.com";
 const HOST = "www.kuaishou.com";
-const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36";
 const CAPABILITIES = {
   "flare.datasource.timeline/v1": ["page"],
   "flare.datasource.profile/v1": ["byId", "byHandle", "timeline"],
@@ -90,14 +90,11 @@ async function graphql(operationName: string, variables: Record<string, unknown>
     .filter((c) => Boolean(c.value) && /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/.test(c.name) && /^[\x21\x23-\x2b\x2d-\x3a\x3c-\x7e]*$/.test(c.value) && c.value.length <= 16384)
     .map((c) => [c.name, c.value])).entries()]
     .map(([name, value]) => ({ name, value }));
-  const kww = uniqueCookies.find((c) => c.name === "kwfv1")?.value || "";
   const res = await flare.http.request({
     method: "POST", url: ORIGIN + "/graphql",
     cookies: uniqueCookies,
     headers: {
-      "User-Agent": UA, Accept: "application/json", "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8,zh-TW;q=0.7,ja;q=0.6",
-      "Content-Type": "application/json", Origin: ORIGIN, Referer: referer,
-      ...(kww ? { kww } : {}),
+      "User-Agent": UA, "Content-Type": "application/json", Origin: ORIGIN, Referer: ORIGIN + "/",
     },
     body: { type: "json", value: { operationName, query, variables: variables as any } },
     timeoutMillis: 25000,
@@ -118,7 +115,7 @@ async function graphql(operationName: string, variables: Record<string, unknown>
     const result = parsed.result;
     const msg = str(parsed.error_msg || parsed.message || parsed.error);
     if (result === 109 || /no login|未登录|请登录/i.test(msg)) fail("AuthenticationRequired", "error.sessionExpired", "快手登录已失效，请重新登录");
-    fail("AuthenticationRequired", "error.sessionExpired", `快手网页登录态无效（${msg || `result=${str(result) || "missing"}`}），请重新登录并扫码`);
+    fail("Remote", "error.graphql", `快手网页登录态无效（${msg || `result=${str(result) || "missing"}`}，cookies=${uniqueCookies.map((c) => c.name).join(",")}）`);
   }
   return data;
 }
@@ -475,11 +472,10 @@ defineFlareSocialPlugin({
         await enrichLoginCookies(map);
         const enriched = [...map.entries()].map(([name, value]) => ({ name, value }));
         const fetched = await fetchSelf(enriched, context);
+        // 必须用一次真实 GraphQL 请求确认登录态可用，避免把半套或旧 Cookie 保存成账号。
+        if (!fetched) return { type: "pending" };
         const uid = cookieValue(enriched, "userId") || cookieValue(enriched, "kuaishou.web.cp.api_ph") || cookieValue(enriched, "kuaishou.web.api_ph") || "kuaishou-local";
-        const profile: ProfileV1 = fetched || {
-          key: { id: uid, host: HOST }, handle: uid, displayName: "快手用户",
-          url: `${ORIGIN}/profile/${uid}`,
-        };
+        const profile: ProfileV1 = fetched;
         await saveSelfProfile(profile);
         try {
           const following = await fetchFollowing(enriched);
