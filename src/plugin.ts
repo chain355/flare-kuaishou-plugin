@@ -100,23 +100,43 @@ async function fetchSelf(cookies: Cookie[], context?: PluginInvocationContextV1)
 function authToken(cookies: Cookie[]): string {
   return cookieValue(cookies, "kuaishou.web.cp.api_ph") || cookieValue(cookies, "kuaishou.web.api_ph") || cookieValue(cookies, "kuaishou.server.web_ph") || "";
 }
+function followFeedVariables(cursor: string): Record<string, unknown> {
+  return { page: "follow", pcursor: cursor, semKeyword: "", semCrowd: "", utmSource: "", utmMedium: "" };
+}
+async function fetchFollowingFeedPage(cursor: string, cookies: Cookie[], context?: PluginInvocationContextV1): Promise<{ posts: PostV1[]; cursor: string; hasMore: boolean }> {
+  const data = await graphql("likeDataQuery", followFeedVariables(cursor), GQL_LIKE_DATA, cookies, ORIGIN + "/myFollow", context);
+  const like = asObj(data.likeData) || {};
+  const feeds = arr(like.feeds).map(asObj).filter(Boolean);
+  const posts: PostV1[] = [];
+  const seen = new Set<string>();
+  for (const feed of feeds) {
+    const post = mapPost(feed);
+    if (post && !seen.has(post.key.id)) { seen.add(post.key.id); posts.push(post); }
+  }
+  const next = str(like.pcursor);
+  const hasMore = Boolean(next) && next !== "no_more" && next !== cursor && feeds.length > 0;
+  return { posts, cursor: next, hasMore };
+}
+function authorsFromPosts(posts: PostV1[]): FollowUser[] {
+  const users: FollowUser[] = []; const seen = new Set<string>();
+  for (const post of posts) {
+    const author = post.author; if (!author?.key?.id) continue;
+    const id = str(author.key.id);
+    if (seen.has(id)) continue; seen.add(id);
+    users.push({ id, name: str(author.displayName || id), avatar: author.avatarUrl });
+  }
+  return users;
+}
 async function fetchFollowing(cookies: Cookie[]): Promise<FollowUser[]> {
   const users: FollowUser[] = []; const seen = new Set<string>();
   let pcursor = "";
-  const token = authToken(cookies);
   for (let page = 0; page < 10; page++) {
-    const variables: Record<string, unknown> = { token, st: Date.now(), page: "follow" };
-    if (pcursor) variables.pcursor = pcursor;
-    const data = await graphql("likeDataQuery", variables, GQL_LIKE_DATA, cookies, ORIGIN + "/myFollow");
-    const like = asObj(data.likeData) || {};
-    for (const raw of arr(like.feeds)) {
-      const a = asObj(asObj(raw)?.author); if (!a) continue;
-      const id = str(a.eid || a.id); if (!id || seen.has(id)) continue; seen.add(id);
-      users.push({ id, name: str(a.name || id), avatar: https(a.headerUrl) || https(arr(a.headerUrls)[0]?.url) });
+    const result = await fetchFollowingFeedPage(pcursor, cookies);
+    for (const u of authorsFromPosts(result.posts)) {
+      if (seen.has(u.id)) continue; seen.add(u.id); users.push(u);
     }
-    const next = str(like.pcursor);
-    if (!next || next === "no_more" || next === pcursor || !arr(like.feeds).length) break;
-    pcursor = next;
+    if (!result.hasMore) break;
+    pcursor = result.cursor;
   }
   return users;
 }
@@ -193,6 +213,23 @@ async function fetchAuthorPosts(user: FollowUser, cookies: Cookie[]): Promise<Po
 async function timelinePage(page: PageRequestV1, context: PluginInvocationContextV1): Promise<PageV1<TimelineItemV1>> {
   const owner = context.accountId || "local";
   const cookies = await readSession(context);
+  const feedCursor = page.direction === "refresh" ? "" : str(page.cursor);
+  // 快手网页版关注流本身直接返回已关注作者的视频，优先使用该接口，避免再把作者拆出来逐个请求主页。
+  try {
+    const feed = await fetchFollowingFeedPage(feedCursor, cookies, context);
+    const authors = authorsFromPosts(feed.posts);
+    if (authors.length) {
+      const known = await readFollowing(owner);
+      const map = new Map(known.map((u) => [u.id, u]));
+      for (const u of authors) map.set(u.id, u);
+      await saveFollowing(owner, [...map.values()], Date.now()).catch(() => undefined);
+    }
+    return {
+      items: feed.posts.map((post) => ({ type: "post", post } as TimelineItemV1)),
+      olderCursor: feed.hasMore ? feed.cursor : undefined,
+      endReached: !feed.hasMore,
+    };
+  } catch { /* 关注流接口偶发失败时回退到本地作者列表 */ }
   let users = await readFollowing(owner);
   if (!users.length) {
     try {
