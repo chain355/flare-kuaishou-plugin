@@ -160,7 +160,7 @@
       const result = parsed.result;
       const msg = str(parsed.error_msg || parsed.message || parsed.error);
       if (result === 109 || /no login|未登录|请登录/i.test(msg)) fail("AuthenticationRequired", "error.sessionExpired", "\u5FEB\u624B\u767B\u5F55\u5DF2\u5931\u6548\uFF0C\u8BF7\u91CD\u65B0\u767B\u5F55");
-      fail("Remote", "error.graphql", `\u5FEB\u624B GraphQL \u8FD4\u56DE\u5F02\u5E38\uFF1A${msg || `result=${str(result) || "missing"}`}`);
+      fail("AuthenticationRequired", "error.sessionExpired", `\u5FEB\u624B\u7F51\u9875\u767B\u5F55\u6001\u65E0\u6548\uFF08${msg || `result=${str(result) || "missing"}`}\uFF09\uFF0C\u8BF7\u91CD\u65B0\u767B\u5F55\u5E76\u626B\u7801`);
     }
     return data;
   }
@@ -560,7 +560,7 @@
     login: {
       browser: {
         begin() {
-          return { type: "webCookie", startUrl: "https://passport.kuaishou.com/pc/account/login/?sid=kuaishou.web.api&callback=https%3A%2F%2Fwww.kuaishou.com%2F" };
+          return { type: "webCookie", startUrl: "https://passport.kuaishou.com/pc/account/login/?sid=kuaishou.web.athena&callback=https%3A%2F%2Fwww.kuaishou.com%2F" };
         },
         async check(request, context) {
           const cookies = request.cookies.cookies.filter((c) => Boolean(c.value)).map(({ name, value }) => ({ name, value }));

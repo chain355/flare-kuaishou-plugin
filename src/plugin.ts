@@ -118,7 +118,7 @@ async function graphql(operationName: string, variables: Record<string, unknown>
     const result = parsed.result;
     const msg = str(parsed.error_msg || parsed.message || parsed.error);
     if (result === 109 || /no login|未登录|请登录/i.test(msg)) fail("AuthenticationRequired", "error.sessionExpired", "快手登录已失效，请重新登录");
-    fail("Remote", "error.graphql", `快手 GraphQL 返回异常：${msg || `result=${str(result) || "missing"}`}`);
+    fail("AuthenticationRequired", "error.sessionExpired", `快手网页登录态无效（${msg || `result=${str(result) || "missing"}`}），请重新登录并扫码`);
   }
   return data;
 }
@@ -454,7 +454,7 @@ async function searchPage(request: SearchPageRequestV1, context: PluginInvocatio
 defineFlareSocialPlugin({
   login: {
     browser: {
-      begin() { return { type: "webCookie", startUrl: "https://passport.kuaishou.com/pc/account/login/?sid=kuaishou.web.api&callback=https%3A%2F%2Fwww.kuaishou.com%2F" }; },
+      begin() { return { type: "webCookie", startUrl: "https://passport.kuaishou.com/pc/account/login/?sid=kuaishou.web.athena&callback=https%3A%2F%2Fwww.kuaishou.com%2F" }; },
       async check(request, context) {
         const cookies = request.cookies.cookies
           .filter((c) => Boolean(c.value))
