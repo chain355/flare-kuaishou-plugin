@@ -74,13 +74,36 @@
     } catch {
     }
   }
+  var ENRICH_COOKIE_NAMES = /* @__PURE__ */ new Set([
+    "kuaishou.server.web_st",
+    "kuaishou.server.web_ph",
+    "kuaishou.web.cp.api_ph",
+    "kuaishou.web.cp.api_st",
+    "kuaishou.web.api_ph",
+    "kuaishou.web.api_st",
+    "kuaishou.server.web.at",
+    "passToken",
+    "userId",
+    "kwfv1",
+    "kpf",
+    "clientid",
+    "did",
+    "ttwid",
+    "kpn",
+    "kst",
+    "ks_st",
+    "kuaishou.web.st"
+  ]);
   function mergeSetCookies(map, headers) {
     for (const [k, vals] of Object.entries(headers || {})) {
       if (k.toLowerCase() !== "set-cookie") continue;
       const lines = Array.isArray(vals) ? vals : [vals];
       for (const line of lines) {
         const m = /^([^=;\s]+)=([^;]*)/.exec(String(line));
-        if (m && m[1] && m[2]) map.set(m[1], m[2]);
+        if (!m || !m[1] || !m[2]) continue;
+        if (!ENRICH_COOKIE_NAMES.has(m[1])) continue;
+        if (!/^[\x21\x23-\x2b\x2d-\x3a\x3c-\x7e]+$/.test(m[2])) continue;
+        map.set(m[1], m[2]);
       }
     }
   }
@@ -98,7 +121,7 @@
     }
   }
   async function graphql(operationName, variables, query, cookies, referer = ORIGIN + "/myFollow", context) {
-    const uniqueCookies = [...new Map(cookies.filter((c) => Boolean(c.value)).map((c) => [c.name, c.value])).entries()].map(([name, value]) => ({ name, value }));
+    const uniqueCookies = [...new Map(cookies.filter((c) => Boolean(c.value) && /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/.test(c.name) && /^[\x21\x23-\x2b\x2d-\x3a\x3c-\x7e]*$/.test(c.value) && c.value.length <= 16384).map((c) => [c.name, c.value])).entries()].map(([name, value]) => ({ name, value }));
     const res = await flare.http.request({
       method: "POST",
       url: ORIGIN + "/graphql",
