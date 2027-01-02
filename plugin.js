@@ -75,10 +75,11 @@
     }
   }
   async function graphql(operationName, variables, query, cookies, referer = ORIGIN + "/myFollow", context) {
+    const uniqueCookies = [...new Map(cookies.filter((c) => Boolean(c.value)).map((c) => [c.name, c.value])).entries()].map(([name, value]) => ({ name, value }));
     const res = await flare.http.request({
       method: "POST",
       url: ORIGIN + "/graphql",
-      cookies: cookies.map((c) => ({ name: c.name, value: c.value })),
+      cookies: uniqueCookies,
       headers: {
         "User-Agent": UA,
         Accept: "*/*",
@@ -509,8 +510,7 @@
           const apiToken = cookieValue(cookies, "kuaishou.web.api_ph") || cookieValue(cookies, "kuaishou.web.cp.api_ph");
           const hasLoginCookie = Boolean(cookieValue(cookies, "passToken")) && Boolean(cookieValue(cookies, "userId") || apiToken || cookieValue(cookies, "kuaishou.server.web_st")) || Boolean(apiToken) && Boolean(cookieValue(cookies, "userId") || cookieValue(cookies, "kuaishou.web.api_st") || cookieValue(cookies, "kuaishou.web.cp.api_st") || cookieValue(cookies, "kuaishou.server.web_st"));
           const fetched = await fetchSelf(cookies, context);
-          const graphqlCookieReady = Boolean(cookieValue(cookies, "kwfv1")) && Boolean(cookieValue(cookies, "kuaishou.web.cp.api_ph") || cookieValue(cookies, "kuaishou.server.web_st") || cookieValue(cookies, "kuaishou.web.api_st"));
-          if (!fetched && !(hasLoginCookie && graphqlCookieReady)) return { type: "pending" };
+          if (!fetched && !hasLoginCookie) return { type: "pending" };
           const uid = cookieValue(cookies, "userId") || cookieValue(cookies, "kuaishou.web.cp.api_ph") || "kuaishou-local";
           const profile = fetched || {
             key: { id: uid, host: HOST },

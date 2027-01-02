@@ -56,9 +56,11 @@ async function updateCookies(headers: Record<string, string[]>, context: PluginI
 }
 
 async function graphql(operationName: string, variables: Record<string, unknown>, query: string, cookies: Cookie[], referer = ORIGIN + "/myFollow", context?: PluginInvocationContextV1): Promise<Record<string, any>> {
+  const uniqueCookies = [...new Map(cookies.filter((c) => Boolean(c.value)).map((c) => [c.name, c.value])).entries()]
+    .map(([name, value]) => ({ name, value }));
   const res = await flare.http.request({
     method: "POST", url: ORIGIN + "/graphql",
-    cookies: cookies.map((c) => ({ name: c.name, value: c.value })),
+    cookies: uniqueCookies,
     headers: {
       "User-Agent": UA, Accept: "*/*", "Accept-Language": "zh-CN,zh;q=0.9", "Content-Type": "application/json",
       Origin: ORIGIN, Referer: referer,
@@ -424,14 +426,7 @@ defineFlareSocialPlugin({
           (Boolean(apiToken) &&
             Boolean(cookieValue(cookies, "userId") || cookieValue(cookies, "kuaishou.web.api_st") || cookieValue(cookies, "kuaishou.web.cp.api_st") || cookieValue(cookies, "kuaishou.server.web_st")));
         const fetched = await fetchSelf(cookies, context);
-        // 登录成功异步跳转回 www.kuaishou.com 后才会补齐 kwfv1 / server.web_st / cp.api 等网页端 Cookie；
-        // 只有拿到能通过 GraphQL 校验的完整登录态才结束登录流程，避免保存半套 Cookie 导致后续时间线全部 No Login。
-        const graphqlCookieReady =
-          Boolean(cookieValue(cookies, "kwfv1")) &&
-          Boolean(cookieValue(cookies, "kuaishou.web.cp.api_ph") ||
-            cookieValue(cookies, "kuaishou.server.web_st") ||
-            cookieValue(cookies, "kuaishou.web.api_st"));
-        if (!fetched && !(hasLoginCookie && graphqlCookieReady)) return { type: "pending" };
+        if (!fetched && !hasLoginCookie) return { type: "pending" };
         const uid = cookieValue(cookies, "userId") || cookieValue(cookies, "kuaishou.web.cp.api_ph") || "kuaishou-local";
         const profile: ProfileV1 = fetched || {
           key: { id: uid, host: HOST }, handle: uid, displayName: "快手关注",
