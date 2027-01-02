@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "apiVersion": 2,
   "id": "dev.maxlec.kuaishou",
-  "version": "0.1.32",
+  "version": "0.1.33",
   "defaultLocale": "zh-Hans",
   "name": {
     "key": "plugin.name",
@@ -540,6 +540,33 @@
             }
           ]
         }
+      },
+      {
+        "id": "import",
+        "interaction": "CredentialImport",
+        "title": {
+          "key": "login.import.title",
+          "fallback": "导入浏览器 Cookie"
+        },
+        "description": {
+          "key": "login.import.description",
+          "fallback": "在电脑浏览器登录 www.kuaishou.com 后，从开发者工具复制完整 Cookie 粘贴，可绕开登录页风控"
+        },
+        "fields": [
+          {
+            "id": "cookie",
+            "type": "Secret",
+            "label": {
+              "key": "login.import.cookie",
+              "fallback": "Cookie 字符串"
+            },
+            "placeholder": {
+              "key": "login.import.cookie.placeholder",
+              "fallback": "粘贴形如 name1=value1; name2=value2 的完整 Cookie"
+            },
+            "required": true
+          }
+        ]
       }
     ],
     "capabilities": {

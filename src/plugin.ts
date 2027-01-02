@@ -33,6 +33,20 @@ function cookiesFromCredential(raw: unknown): Cookie[] {
 function cookieValue(cookies: Cookie[], name: string): string {
   return cookies.find((c) => c.name === name)?.value || "";
 }
+function parseCookieString(raw: string): Cookie[] {
+  const out: Cookie[] = [];
+  const seen = new Set<string>();
+  for (const part of String(raw).split(";")) {
+    const idx = part.indexOf("=");
+    if (idx <= 0) continue;
+    const name = part.slice(0, idx).trim();
+    const value = part.slice(idx + 1).trim();
+    if (!name || !value || seen.has(name)) continue;
+    seen.add(name);
+    out.push({ name, value });
+  }
+  return out;
+}
 async function readSession(context: PluginInvocationContextV1): Promise<Cookie[]> {
   if (context.scope !== "account" || !context.credentialAvailable) return [];
   try { return cookiesFromCredential(await flare.credential.read()); } catch { return []; }
@@ -537,6 +551,37 @@ defineFlareSocialPlugin({
           value: {
             accountId: profile.key.id, origin: context.origin,
             credential: { cookies: [...map.entries()].map(([name, value]) => ({ name, value })) },
+            profile, capabilities: CAPABILITIES,
+          },
+        };
+      },
+    },
+    // 手动导入浏览器 Cookie：在电脑浏览器登录 www.kuaishou.com 后，从 DevTools 复制完整 Cookie 粘贴，
+    // 可绕开 WebView 里 passport 登录被风控拒绝（[201796964]）以及 HttpOnly webday7 捕获不到的问题。
+    import: {
+      async begin(request, context) {
+        const raw = str(request.values.cookie);
+        if (!raw.trim()) fail("InvalidArgument", "error.cookieRequired", "请先粘贴浏览器 Cookie");
+        const cookies = parseCookieString(raw);
+        if (!cookies.length) fail("InvalidArgument", "error.cookieInvalid", "未从粘贴内容解析到有效 Cookie");
+        const hasKey =
+          cookieValue(cookies, "webday7_st") || cookieValue(cookies, "kuaishou.server.webday7_st") ||
+          cookieValue(cookies, "passToken") || cookieValue(cookies, "kuaishou.web.cp.api_ph") ||
+          cookieValue(cookies, "kuaishou.web.athena_ph") || cookieValue(cookies, "kuaishou.web.api_ph");
+        if (!hasKey) fail("AuthenticationRequired", "error.cookieInvalid", "Cookie 缺少登录凭据（需含 webday7_st / passToken / *api_ph 之一）");
+        const fetched = await fetchSelf(cookies, context);
+        if (!fetched) fail("AuthenticationRequired", "error.cookieInvalid", "Cookie 校验失败：无法用其获取当前登录用户，请确认已登录 www.kuaishou.com 且 Cookie 完整");
+        const profile = fetched;
+        await saveSelfProfile(profile);
+        try {
+          const following = await fetchFollowing(cookies);
+          if (following.length) await saveFollowing(profile.key.id, following, Date.now());
+        } catch { /* 关注列表留待首次刷新补拉 */ }
+        return {
+          type: "success",
+          value: {
+            accountId: profile.key.id, origin: context.origin,
+            credential: { cookies },
             profile, capabilities: CAPABILITIES,
           },
         };

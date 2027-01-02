@@ -49,6 +49,20 @@
   function cookieValue(cookies, name) {
     return cookies.find((c) => c.name === name)?.value || "";
   }
+  function parseCookieString(raw) {
+    const out = [];
+    const seen = /* @__PURE__ */ new Set();
+    for (const part of String(raw).split(";")) {
+      const idx = part.indexOf("=");
+      if (idx <= 0) continue;
+      const name = part.slice(0, idx).trim();
+      const value = part.slice(idx + 1).trim();
+      if (!name || !value || seen.has(name)) continue;
+      seen.add(name);
+      out.push({ name, value });
+    }
+    return out;
+  }
   async function readSession(context) {
     if (context.scope !== "account" || !context.credentialAvailable) return [];
     try {
@@ -648,6 +662,37 @@
               accountId: profile.key.id,
               origin: context.origin,
               credential: { cookies: [...map.entries()].map(([name, value]) => ({ name, value })) },
+              profile,
+              capabilities: CAPABILITIES
+            }
+          };
+        }
+      },
+      // 手动导入浏览器 Cookie：在电脑浏览器登录 www.kuaishou.com 后，从 DevTools 复制完整 Cookie 粘贴，
+      // 可绕开 WebView 里 passport 登录被风控拒绝（[201796964]）以及 HttpOnly webday7 捕获不到的问题。
+      import: {
+        async begin(request, context) {
+          const raw = str(request.values.cookie);
+          if (!raw.trim()) fail("InvalidArgument", "error.cookieRequired", "\u8BF7\u5148\u7C98\u8D34\u6D4F\u89C8\u5668 Cookie");
+          const cookies = parseCookieString(raw);
+          if (!cookies.length) fail("InvalidArgument", "error.cookieInvalid", "\u672A\u4ECE\u7C98\u8D34\u5185\u5BB9\u89E3\u6790\u5230\u6709\u6548 Cookie");
+          const hasKey = cookieValue(cookies, "webday7_st") || cookieValue(cookies, "kuaishou.server.webday7_st") || cookieValue(cookies, "passToken") || cookieValue(cookies, "kuaishou.web.cp.api_ph") || cookieValue(cookies, "kuaishou.web.athena_ph") || cookieValue(cookies, "kuaishou.web.api_ph");
+          if (!hasKey) fail("AuthenticationRequired", "error.cookieInvalid", "Cookie \u7F3A\u5C11\u767B\u5F55\u51ED\u636E\uFF08\u9700\u542B webday7_st / passToken / *api_ph \u4E4B\u4E00\uFF09");
+          const fetched = await fetchSelf(cookies, context);
+          if (!fetched) fail("AuthenticationRequired", "error.cookieInvalid", "Cookie \u6821\u9A8C\u5931\u8D25\uFF1A\u65E0\u6CD5\u7528\u5176\u83B7\u53D6\u5F53\u524D\u767B\u5F55\u7528\u6237\uFF0C\u8BF7\u786E\u8BA4\u5DF2\u767B\u5F55 www.kuaishou.com \u4E14 Cookie \u5B8C\u6574");
+          const profile = fetched;
+          await saveSelfProfile(profile);
+          try {
+            const following = await fetchFollowing(cookies);
+            if (following.length) await saveFollowing(profile.key.id, following, Date.now());
+          } catch {
+          }
+          return {
+            type: "success",
+            value: {
+              accountId: profile.key.id,
+              origin: context.origin,
+              credential: { cookies },
               profile,
               capabilities: CAPABILITIES
             }
