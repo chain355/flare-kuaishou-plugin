@@ -1,4 +1,4 @@
-import { GQL_COMMENT_LIST, GQL_LIKE_DATA, GQL_PROFILE_PHOTO_LIST, GQL_SEARCH_PHOTO, GQL_SEARCH_USER, GQL_USER_INFO, GQL_VIDEO_DETAIL } from "./queries";
+import { GQL_COMMENT_LIST, GQL_PROFILE_PHOTO_LIST, GQL_SEARCH_PHOTO, GQL_SEARCH_USER, GQL_USER_INFO, GQL_VIDEO_DETAIL } from "./queries";
 
 const ORIGIN = "https://www.kuaishou.com";
 const HOST = "www.kuaishou.com";
@@ -61,7 +61,7 @@ async function graphql(operationName: string, variables: Record<string, unknown>
     cookies: cookies.map((c) => ({ name: c.name, value: c.value })),
     headers: {
       "User-Agent": UA, Accept: "*/*", "Accept-Language": "zh-CN,zh;q=0.9", "Content-Type": "application/json",
-      Origin: ORIGIN, Referer: referer, ...(cookieValue(cookies, "kwfv1") ? { kww: cookieValue(cookies, "kwfv1") } : {}),
+      Origin: ORIGIN, Referer: referer,
       "Sec-Fetch-Site": "same-origin", "Sec-Fetch-Mode": "cors", "Sec-Fetch-Dest": "empty",
     },
     body: { type: "text", value: JSON.stringify({ operationName, variables, query }), contentType: "application/json" },
@@ -100,20 +100,22 @@ async function fetchSelf(cookies: Cookie[], context?: PluginInvocationContextV1)
 function authToken(cookies: Cookie[]): string {
   return cookieValue(cookies, "kuaishou.web.cp.api_ph") || cookieValue(cookies, "kuaishou.web.api_ph") || cookieValue(cookies, "kuaishou.server.web_ph") || "";
 }
-function followFeedVariables(cursor: string): Record<string, unknown> {
-  return { page: "follow", pcursor: cursor, semKeyword: "", semCrowd: "", utmSource: "", utmMedium: "" };
-}
 async function fetchFollowingFeedPage(cursor: string, cookies: Cookie[], context?: PluginInvocationContextV1): Promise<{ posts: PostV1[]; cursor: string; hasMore: boolean }> {
-  const data = await graphql("likeDataQuery", followFeedVariables(cursor), GQL_LIKE_DATA, cookies, ORIGIN + "/myFollow", context);
-  const like = asObj(data.likeData) || {};
-  const feeds = arr(like.feeds).map(asObj).filter(Boolean);
+  // 关注页真正使用的是 visionProfilePhotoList(page="follow")，不带 userId；likeData 还需要额外的像 like_token，不能用登录 Cookie 代替。
+  const data = await graphql("visionProfilePhotoList", { pcursor: cursor, page: "follow", profile_referer: "" },
+    GQL_PROFILE_PHOTO_LIST, cookies, ORIGIN + "/myFollow", context);
+  const box = asObj(data.visionProfilePhotoList) || {};
+  if (box.result !== undefined && numeric(box.result) !== 1) {
+    fail("AuthenticationRequired", "error.sessionExpired", "快手登录已失效，请重新登录");
+  }
+  const feeds = arr(box.feeds).map(asObj).filter(Boolean);
   const posts: PostV1[] = [];
   const seen = new Set<string>();
   for (const feed of feeds) {
     const post = mapPost(feed);
     if (post && !seen.has(post.key.id)) { seen.add(post.key.id); posts.push(post); }
   }
-  const next = str(like.pcursor);
+  const next = str(box.pcursor);
   const hasMore = Boolean(next) && next !== "no_more" && next !== cursor && feeds.length > 0;
   return { posts, cursor: next, hasMore };
 }
@@ -422,7 +424,14 @@ defineFlareSocialPlugin({
           (Boolean(apiToken) &&
             Boolean(cookieValue(cookies, "userId") || cookieValue(cookies, "kuaishou.web.api_st") || cookieValue(cookies, "kuaishou.web.cp.api_st") || cookieValue(cookies, "kuaishou.server.web_st")));
         const fetched = await fetchSelf(cookies, context);
-        if (!fetched && !hasLoginCookie) return { type: "pending" };
+        // 登录成功异步跳转回 www.kuaishou.com 后才会补齐 kwfv1 / server.web_st / cp.api 等网页端 Cookie；
+        // 只有拿到能通过 GraphQL 校验的完整登录态才结束登录流程，避免保存半套 Cookie 导致后续时间线全部 No Login。
+        const graphqlCookieReady =
+          Boolean(cookieValue(cookies, "kwfv1")) &&
+          Boolean(cookieValue(cookies, "kuaishou.web.cp.api_ph") ||
+            cookieValue(cookies, "kuaishou.server.web_st") ||
+            cookieValue(cookies, "kuaishou.web.api_st"));
+        if (!fetched && !(hasLoginCookie && graphqlCookieReady)) return { type: "pending" };
         const uid = cookieValue(cookies, "userId") || cookieValue(cookies, "kuaishou.web.cp.api_ph") || "kuaishou-local";
         const profile: ProfileV1 = fetched || {
           key: { id: uid, host: HOST }, handle: uid, displayName: "快手关注",

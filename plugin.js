@@ -3,7 +3,6 @@
   // src/queries.ts
   var GQL_USER_INFO = "query userInfoQuery {\n  userInfo {\n    id\n    name\n    avatar\n    eid\n    userId\n    __typename\n  }\n}";
   var GQL_PROFILE_PHOTO_LIST = "fragment photoContent on PhotoEntity {\n  __typename\n  id\n  duration\n  caption\n  originCaption\n  likeCount\n  viewCount\n  commentCount\n  realLikeCount\n  coverUrl\n  photoUrl\n  photoH265Url\n  manifest\n  manifestH265\n  videoResource\n  coverUrls {\n    url\n    __typename\n  }\n  timestamp\n  expTag\n  animatedCoverUrl\n  distance\n  disableSensitivePhoto\n  videoRatio\n  liked\n  stereoType\n  profileUserTopPhoto\n  musicBlocked\n  riskTagContent\n  riskTagUrl\n}\n\nfragment recoPhotoFragment on recoPhotoEntity {\n  __typename\n  id\n  duration\n  caption\n  originCaption\n  likeCount\n  viewCount\n  commentCount\n  realLikeCount\n  coverUrl\n  photoUrl\n  photoH265Url\n  manifest\n  manifestH265\n  videoResource\n  coverUrls {\n    url\n    __typename\n  }\n  timestamp\n  expTag\n  animatedCoverUrl\n  distance\n  videoRatio\n  liked\n  stereoType\n  profileUserTopPhoto\n  musicBlocked\n  riskTagContent\n  riskTagUrl\n}\n\nfragment feedContentWithLiveInfo on Feed {\n  type\n  author {\n    id\n    name\n    headerUrl\n    following\n    livingInfo\n    headerUrls {\n      url\n      __typename\n    }\n    verifiedDetail {\n      description\n      iconType\n      newVerified\n      musicCompany\n      type\n      __typename\n    }\n    __typename\n  }\n  photo {\n    ...photoContent\n    ...recoPhotoFragment\n    __typename\n  }\n  canAddComment\n  llsid\n  status\n  authorStatement {\n    content\n    type\n    riskStyleType\n    __typename\n  }\n  currentPcursor\n  tags {\n    type\n    name\n    __typename\n  }\n  __typename\n}\n\nquery visionProfilePhotoList($pcursor: String, $userId: String, $page: String, $webPageArea: String, $profile_referer: String) {\n  visionProfilePhotoList(pcursor: $pcursor, userId: $userId, page: $page, webPageArea: $webPageArea, profile_referer: $profile_referer) {\n    result\n    llsid\n    webPageArea\n    feeds {\n      ...feedContentWithLiveInfo\n      __typename\n    }\n    hostName\n    pcursor\n    __typename\n  }\n}\n";
-  var GQL_LIKE_DATA = "fragment photoContent on PhotoEntity {\n  __typename\n  id\n  duration\n  caption\n  originCaption\n  likeCount\n  viewCount\n  commentCount\n  realLikeCount\n  coverUrl\n  photoUrl\n  photoH265Url\n  manifest\n  manifestH265\n  videoResource\n  coverUrls {\n    url\n    __typename\n  }\n  timestamp\n  expTag\n  animatedCoverUrl\n  distance\n  disableSensitivePhoto\n  videoRatio\n  liked\n  stereoType\n  profileUserTopPhoto\n  musicBlocked\n  riskTagContent\n  riskTagUrl\n}\n\nfragment recoPhotoFragment on recoPhotoEntity {\n  __typename\n  id\n  duration\n  caption\n  originCaption\n  likeCount\n  viewCount\n  commentCount\n  realLikeCount\n  coverUrl\n  photoUrl\n  photoH265Url\n  manifest\n  manifestH265\n  videoResource\n  coverUrls {\n    url\n    __typename\n  }\n  timestamp\n  expTag\n  animatedCoverUrl\n  distance\n  videoRatio\n  liked\n  stereoType\n  profileUserTopPhoto\n  musicBlocked\n  riskTagContent\n  riskTagUrl\n}\n\nfragment feedContentWithLiveInfo on Feed {\n  type\n  author {\n    id\n    name\n    headerUrl\n    following\n    livingInfo\n    headerUrls {\n      url\n      __typename\n    }\n    verifiedDetail {\n      description\n      iconType\n      newVerified\n      musicCompany\n      type\n      __typename\n    }\n    __typename\n  }\n  photo {\n    ...photoContent\n    ...recoPhotoFragment\n    __typename\n  }\n  canAddComment\n  llsid\n  status\n  authorStatement {\n    content\n    type\n    riskStyleType\n    __typename\n  }\n  currentPcursor\n  tags {\n    type\n    name\n    __typename\n  }\n  __typename\n}\n\nfragment photoResult on PhotoResult {\n  result\n  llsid\n  expTag\n  serverExpTag\n  pcursor\n  feeds {\n    ...feedContentWithLiveInfo\n    __typename\n  }\n  webPageArea\n  __typename\n}\n\nquery likeDataQuery($pcursor: String, $page: String, $semKeyword: String, $semCrowd: String, $utmSource: String, $utmMedium: String) {\n  likeData(pcursor: $pcursor, page: $page, semKeyword: $semKeyword, semCrowd: $semCrowd, utmSource: $utmSource, utmMedium: $utmMedium) {\n    ...photoResult\n    __typename\n  }\n}";
   var GQL_VIDEO_DETAIL = "fragment detailPhoto on PhotoEntity {\n  id\n  duration\n  caption\n  likeCount\n  viewCount\n  commentCount\n  coverUrl\n  photoUrl\n  photoH265Url\n  manifest\n  manifestH265\n  coverUrls { url }\n  timestamp\n}\nquery visionVideoDetail($photoId: String, $type: String, $page: String, $webPageArea: String) {\n  visionVideoDetail(photoId: $photoId, type: $type, page: $page, webPageArea: $webPageArea) {\n    status\n    author { id name headerUrl headerUrls { url } }\n    photo { ...detailPhoto }\n  }\n}";
   var GQL_COMMENT_LIST = "query commentListQuery($photoId: String, $pcursor: String) {\n  visionCommentList(photoId: $photoId, pcursor: $pcursor) {\n    commentCount\n    pcursor\n    rootComments {\n      commentId\n      authorId\n      authorName\n      content\n      headurl\n      timestamp\n      likedCount\n      subCommentCount\n      subComments {\n        commentId\n        authorId\n        authorName\n        content\n        headurl\n        timestamp\n        replyToUserName\n      }\n    }\n  }\n}";
   var GQL_SEARCH_USER = "query visionSearchUserList($keyword: String, $pcursor: String) {\n  visionSearchUserList(keyword: $keyword, pcursor: $pcursor) {\n    result\n    pcursor\n    users { id name description avatar followerCount }\n  }\n}";
@@ -87,7 +86,6 @@
         "Content-Type": "application/json",
         Origin: ORIGIN,
         Referer: referer,
-        ...cookieValue(cookies, "kwfv1") ? { kww: cookieValue(cookies, "kwfv1") } : {},
         "Sec-Fetch-Site": "same-origin",
         "Sec-Fetch-Mode": "cors",
         "Sec-Fetch-Dest": "empty"
@@ -132,13 +130,20 @@
       return void 0;
     }
   }
-  function followFeedVariables(cursor) {
-    return { page: "follow", pcursor: cursor, semKeyword: "", semCrowd: "", utmSource: "", utmMedium: "" };
-  }
   async function fetchFollowingFeedPage(cursor, cookies, context) {
-    const data = await graphql("likeDataQuery", followFeedVariables(cursor), GQL_LIKE_DATA, cookies, ORIGIN + "/myFollow", context);
-    const like = asObj(data.likeData) || {};
-    const feeds = arr(like.feeds).map(asObj).filter(Boolean);
+    const data = await graphql(
+      "visionProfilePhotoList",
+      { pcursor: cursor, page: "follow", profile_referer: "" },
+      GQL_PROFILE_PHOTO_LIST,
+      cookies,
+      ORIGIN + "/myFollow",
+      context
+    );
+    const box = asObj(data.visionProfilePhotoList) || {};
+    if (box.result !== void 0 && numeric(box.result) !== 1) {
+      fail("AuthenticationRequired", "error.sessionExpired", "\u5FEB\u624B\u767B\u5F55\u5DF2\u5931\u6548\uFF0C\u8BF7\u91CD\u65B0\u767B\u5F55");
+    }
+    const feeds = arr(box.feeds).map(asObj).filter(Boolean);
     const posts = [];
     const seen = /* @__PURE__ */ new Set();
     for (const feed of feeds) {
@@ -148,7 +153,7 @@
         posts.push(post);
       }
     }
-    const next = str(like.pcursor);
+    const next = str(box.pcursor);
     const hasMore = Boolean(next) && next !== "no_more" && next !== cursor && feeds.length > 0;
     return { posts, cursor: next, hasMore };
   }
@@ -504,7 +509,8 @@
           const apiToken = cookieValue(cookies, "kuaishou.web.api_ph") || cookieValue(cookies, "kuaishou.web.cp.api_ph");
           const hasLoginCookie = Boolean(cookieValue(cookies, "passToken")) && Boolean(cookieValue(cookies, "userId") || apiToken || cookieValue(cookies, "kuaishou.server.web_st")) || Boolean(apiToken) && Boolean(cookieValue(cookies, "userId") || cookieValue(cookies, "kuaishou.web.api_st") || cookieValue(cookies, "kuaishou.web.cp.api_st") || cookieValue(cookies, "kuaishou.server.web_st"));
           const fetched = await fetchSelf(cookies, context);
-          if (!fetched && !hasLoginCookie) return { type: "pending" };
+          const graphqlCookieReady = Boolean(cookieValue(cookies, "kwfv1")) && Boolean(cookieValue(cookies, "kuaishou.web.cp.api_ph") || cookieValue(cookies, "kuaishou.server.web_st") || cookieValue(cookies, "kuaishou.web.api_st"));
+          if (!fetched && !(hasLoginCookie && graphqlCookieReady)) return { type: "pending" };
           const uid = cookieValue(cookies, "userId") || cookieValue(cookies, "kuaishou.web.cp.api_ph") || "kuaishou-local";
           const profile = fetched || {
             key: { id: uid, host: HOST },
