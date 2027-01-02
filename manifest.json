@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "apiVersion": 2,
   "id": "dev.maxlec.kuaishou",
-  "version": "0.1.17",
+  "version": "0.1.18",
   "defaultLocale": "zh-Hans",
   "name": {
     "key": "plugin.name",
@@ -65,11 +65,23 @@
                   "required": false
                 },
                 {
-                  "name": "kuaishou.server.web.at",
+                  "name": "kuaishou.web.cp.api_ph",
                   "required": false
                 },
                 {
-                  "name": "kuaishou.web.cp.api_ph",
+                  "name": "kuaishou.web.cp.api_st",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.athena_ph",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.athena_st",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.athena_at",
                   "required": false
                 },
                 {
@@ -77,7 +89,7 @@
                   "required": false
                 },
                 {
-                  "name": "kuaishou.web.at",
+                  "name": "kuaishou.web.api_st",
                   "required": false
                 },
                 {
@@ -105,67 +117,11 @@
                   "required": false
                 },
                 {
-                  "name": "kuaishou.live.web_st",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.live.web_ph",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.live.web.at",
-                  "required": false
-                },
-                {
                   "name": "ttwid",
                   "required": false
                 },
                 {
-                  "name": "abm",
-                  "required": false
-                },
-                {
                   "name": "kpn",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.server.web_day",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.server.web_title",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.web.cp.api_st",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.web.cp.api_at",
-                  "required": false
-                },
-                {
-                  "name": "ksWebToken",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.web.server.web_st",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.web.api_st",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.web.api_at",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.web.api",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.web.st",
                   "required": false
                 },
                 {
@@ -177,19 +133,23 @@
                   "required": false
                 },
                 {
-                  "name": "kuaishou.web.athena_ph",
+                  "name": "kuaishou.live.web_st",
                   "required": false
                 },
                 {
-                  "name": "kuaishou.web.athena_st",
+                  "name": "kuaishou.web.st",
                   "required": false
                 },
                 {
-                  "name": "kuaishou.web.athena_at",
+                  "name": "kuaishou.server.web_day",
                   "required": false
                 },
                 {
-                  "name": "kuaishou.web.athena",
+                  "name": "kuaishou.server.web_title",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.server.web.at",
                   "required": false
                 }
               ]
@@ -206,11 +166,23 @@
                   "required": false
                 },
                 {
-                  "name": "kuaishou.server.web.at",
+                  "name": "kuaishou.web.cp.api_ph",
                   "required": false
                 },
                 {
-                  "name": "kuaishou.web.cp.api_ph",
+                  "name": "kuaishou.web.cp.api_st",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.athena_ph",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.athena_st",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.athena_at",
                   "required": false
                 },
                 {
@@ -218,7 +190,7 @@
                   "required": false
                 },
                 {
-                  "name": "kuaishou.web.at",
+                  "name": "kuaishou.web.api_st",
                   "required": false
                 },
                 {
@@ -246,67 +218,11 @@
                   "required": false
                 },
                 {
-                  "name": "kuaishou.live.web_st",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.live.web_ph",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.live.web.at",
-                  "required": false
-                },
-                {
                   "name": "ttwid",
                   "required": false
                 },
                 {
-                  "name": "abm",
-                  "required": false
-                },
-                {
                   "name": "kpn",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.server.web_day",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.server.web_title",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.web.cp.api_st",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.web.cp.api_at",
-                  "required": false
-                },
-                {
-                  "name": "ksWebToken",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.web.server.web_st",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.web.api_st",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.web.api_at",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.web.api",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.web.st",
                   "required": false
                 },
                 {
@@ -318,19 +234,23 @@
                   "required": false
                 },
                 {
-                  "name": "kuaishou.web.athena_ph",
+                  "name": "kuaishou.live.web_st",
                   "required": false
                 },
                 {
-                  "name": "kuaishou.web.athena_st",
+                  "name": "kuaishou.web.st",
                   "required": false
                 },
                 {
-                  "name": "kuaishou.web.athena_at",
+                  "name": "kuaishou.server.web_day",
                   "required": false
                 },
                 {
-                  "name": "kuaishou.web.athena",
+                  "name": "kuaishou.server.web_title",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.server.web.at",
                   "required": false
                 }
               ]
@@ -347,11 +267,23 @@
                   "required": false
                 },
                 {
-                  "name": "kuaishou.server.web.at",
+                  "name": "kuaishou.web.cp.api_ph",
                   "required": false
                 },
                 {
-                  "name": "kuaishou.web.cp.api_ph",
+                  "name": "kuaishou.web.cp.api_st",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.athena_ph",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.athena_st",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.athena_at",
                   "required": false
                 },
                 {
@@ -359,7 +291,7 @@
                   "required": false
                 },
                 {
-                  "name": "kuaishou.web.at",
+                  "name": "kuaishou.web.api_st",
                   "required": false
                 },
                 {
@@ -387,67 +319,11 @@
                   "required": false
                 },
                 {
-                  "name": "kuaishou.live.web_st",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.live.web_ph",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.live.web.at",
-                  "required": false
-                },
-                {
                   "name": "ttwid",
                   "required": false
                 },
                 {
-                  "name": "abm",
-                  "required": false
-                },
-                {
                   "name": "kpn",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.server.web_day",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.server.web_title",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.web.cp.api_st",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.web.cp.api_at",
-                  "required": false
-                },
-                {
-                  "name": "ksWebToken",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.web.server.web_st",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.web.api_st",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.web.api_at",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.web.api",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.web.st",
                   "required": false
                 },
                 {
@@ -459,19 +335,23 @@
                   "required": false
                 },
                 {
-                  "name": "kuaishou.web.athena_ph",
+                  "name": "kuaishou.live.web_st",
                   "required": false
                 },
                 {
-                  "name": "kuaishou.web.athena_st",
+                  "name": "kuaishou.web.st",
                   "required": false
                 },
                 {
-                  "name": "kuaishou.web.athena_at",
+                  "name": "kuaishou.server.web_day",
                   "required": false
                 },
                 {
-                  "name": "kuaishou.web.athena",
+                  "name": "kuaishou.server.web_title",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.server.web.at",
                   "required": false
                 }
               ]
@@ -488,11 +368,23 @@
                   "required": false
                 },
                 {
-                  "name": "kuaishou.server.web.at",
+                  "name": "kuaishou.web.cp.api_ph",
                   "required": false
                 },
                 {
-                  "name": "kuaishou.web.cp.api_ph",
+                  "name": "kuaishou.web.cp.api_st",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.athena_ph",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.athena_st",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.web.athena_at",
                   "required": false
                 },
                 {
@@ -500,7 +392,7 @@
                   "required": false
                 },
                 {
-                  "name": "kuaishou.web.at",
+                  "name": "kuaishou.web.api_st",
                   "required": false
                 },
                 {
@@ -528,67 +420,11 @@
                   "required": false
                 },
                 {
-                  "name": "kuaishou.live.web_st",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.live.web_ph",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.live.web.at",
-                  "required": false
-                },
-                {
                   "name": "ttwid",
                   "required": false
                 },
                 {
-                  "name": "abm",
-                  "required": false
-                },
-                {
                   "name": "kpn",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.server.web_day",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.server.web_title",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.web.cp.api_st",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.web.cp.api_at",
-                  "required": false
-                },
-                {
-                  "name": "ksWebToken",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.web.server.web_st",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.web.api_st",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.web.api_at",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.web.api",
-                  "required": false
-                },
-                {
-                  "name": "kuaishou.web.st",
                   "required": false
                 },
                 {
@@ -600,19 +436,23 @@
                   "required": false
                 },
                 {
-                  "name": "kuaishou.web.athena_ph",
+                  "name": "kuaishou.live.web_st",
                   "required": false
                 },
                 {
-                  "name": "kuaishou.web.athena_st",
+                  "name": "kuaishou.web.st",
                   "required": false
                 },
                 {
-                  "name": "kuaishou.web.athena_at",
+                  "name": "kuaishou.server.web_day",
                   "required": false
                 },
                 {
-                  "name": "kuaishou.web.athena",
+                  "name": "kuaishou.server.web_title",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.server.web.at",
                   "required": false
                 }
               ]
