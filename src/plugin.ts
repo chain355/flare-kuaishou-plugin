@@ -55,6 +55,27 @@ async function updateCookies(headers: Record<string, string[]>, context: PluginI
   } catch { /* best effort */ }
 }
 
+function mergeSetCookies(map: Map<string, string>, headers: any): void {
+  for (const [k, vals] of Object.entries(headers || {})) {
+    if (k.toLowerCase() !== "set-cookie") continue;
+    const lines: any[] = Array.isArray(vals) ? vals : [vals];
+    for (const line of lines) {
+      const m = /^([^=;\s]+)=([^;]*)/.exec(String(line));
+      if (m && m[1] && m[2]) map.set(m[1], m[2]);
+    }
+  }
+}
+async function enrichLoginCookies(cookieMap: Map<string, string>): Promise<void> {
+  try {
+    const res = await flare.http.request({
+      method: "GET", url: ORIGIN + "/",
+      cookies: [...cookieMap.entries()].map(([name, value]) => ({ name, value })),
+      headers: { "User-Agent": UA, Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Accept-Language": "zh-CN,zh;q=0.9" },
+      timeoutMillis: 15000,
+    });
+    mergeSetCookies(cookieMap, res?.headers);
+  } catch { /* ignore */ }
+}
 async function graphql(operationName: string, variables: Record<string, unknown>, query: string, cookies: Cookie[], referer = ORIGIN + "/myFollow", context?: PluginInvocationContextV1): Promise<Record<string, any>> {
   const uniqueCookies = [...new Map(cookies.filter((c) => Boolean(c.value)).map((c) => [c.name, c.value])).entries()]
     .map(([name, value]) => ({ name, value }));
@@ -421,7 +442,7 @@ async function searchPage(request: SearchPageRequestV1, context: PluginInvocatio
 defineFlareSocialPlugin({
   login: {
     browser: {
-      begin() { return { type: "webCookie", startUrl: "https://passport.kuaishou.com/pc/account/login/?sid=kuaishou.web.athena&callback=https%3A%2F%2Fwww.kuaishou.com%2F" }; },
+      begin() { return { type: "webCookie", startUrl: "https://passport.kuaishou.com/pc/account/login/?sid=kuaishou.web.api&callback=https%3A%2F%2Fwww.kuaishou.com%2F" }; },
       async check(request, context) {
         const cookies = request.cookies.cookies
           .filter((c) => Boolean(c.value))
@@ -436,19 +457,22 @@ defineFlareSocialPlugin({
             Boolean(cookieValue(cookies, "userId") || apiToken || cookieValue(cookies, "kuaishou.server.web_st"))) ||
           (Boolean(apiToken) &&
             Boolean(cookieValue(cookies, "userId") || cookieValue(cookies, "kuaishou.web.athena_st") || cookieValue(cookies, "kuaishou.web.api_st") || cookieValue(cookies, "kuaishou.web.cp.api_st") || cookieValue(cookies, "kuaishou.server.web_st")));
-        const fetched = await fetchSelf(cookies, context);
-        if (!fetched && !hasLoginCookie) return { type: "pending" };
-        const uid = cookieValue(cookies, "userId") || cookieValue(cookies, "kuaishou.web.cp.api_ph") || "kuaishou-local";
+        if (!hasLoginCookie) return { type: "pending" };
+        const map = new Map<string, string>(); for (const c of cookies) map.set(c.name, c.value);
+        // 短信登录会话先落到 passport/web.api，补一次主站首页请求，把 server.web_st / kwfv1 / cp.api 等网页端 Cookie 写入账号。
+        await enrichLoginCookies(map);
+        const enriched = [...map.entries()].map(([name, value]) => ({ name, value }));
+        const fetched = await fetchSelf(enriched, context);
+        const uid = cookieValue(enriched, "userId") || cookieValue(enriched, "kuaishou.web.cp.api_ph") || cookieValue(enriched, "kuaishou.web.api_ph") || "kuaishou-local";
         const profile: ProfileV1 = fetched || {
-          key: { id: uid, host: HOST }, handle: uid, displayName: "快手关注",
+          key: { id: uid, host: HOST }, handle: uid, displayName: "快手用户",
           url: `${ORIGIN}/profile/${uid}`,
         };
         await saveSelfProfile(profile);
         try {
-          const following = await fetchFollowing(cookies);
+          const following = await fetchFollowing(enriched);
           if (following.length) await saveFollowing(profile.key.id, following, Date.now());
         } catch { /* 登录已成功，关注列表留待首次刷新补拉 */ }
-        const map = new Map<string, string>(); for (const c of cookies) map.set(c.name, c.value);
         return {
           type: "success",
           value: {

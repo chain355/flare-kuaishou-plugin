@@ -74,6 +74,29 @@
     } catch {
     }
   }
+  function mergeSetCookies(map, headers) {
+    for (const [k, vals] of Object.entries(headers || {})) {
+      if (k.toLowerCase() !== "set-cookie") continue;
+      const lines = Array.isArray(vals) ? vals : [vals];
+      for (const line of lines) {
+        const m = /^([^=;\s]+)=([^;]*)/.exec(String(line));
+        if (m && m[1] && m[2]) map.set(m[1], m[2]);
+      }
+    }
+  }
+  async function enrichLoginCookies(cookieMap) {
+    try {
+      const res = await flare.http.request({
+        method: "GET",
+        url: ORIGIN + "/",
+        cookies: [...cookieMap.entries()].map(([name, value]) => ({ name, value })),
+        headers: { "User-Agent": UA, Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Accept-Language": "zh-CN,zh;q=0.9" },
+        timeoutMillis: 15e3
+      });
+      mergeSetCookies(cookieMap, res?.headers);
+    } catch {
+    }
+  }
   async function graphql(operationName, variables, query, cookies, referer = ORIGIN + "/myFollow", context) {
     const uniqueCookies = [...new Map(cookies.filter((c) => Boolean(c.value)).map((c) => [c.name, c.value])).entries()].map(([name, value]) => ({ name, value }));
     const res = await flare.http.request({
@@ -514,30 +537,32 @@
     login: {
       browser: {
         begin() {
-          return { type: "webCookie", startUrl: "https://passport.kuaishou.com/pc/account/login/?sid=kuaishou.web.athena&callback=https%3A%2F%2Fwww.kuaishou.com%2F" };
+          return { type: "webCookie", startUrl: "https://passport.kuaishou.com/pc/account/login/?sid=kuaishou.web.api&callback=https%3A%2F%2Fwww.kuaishou.com%2F" };
         },
         async check(request, context) {
           const cookies = request.cookies.cookies.filter((c) => Boolean(c.value)).map(({ name, value }) => ({ name, value }));
           if (!cookies.length) return { type: "pending" };
           const apiToken = cookieValue(cookies, "kuaishou.web.athena_ph") || cookieValue(cookies, "kuaishou.web.cp.api_ph") || cookieValue(cookies, "kuaishou.web.api_ph");
           const hasLoginCookie = Boolean(cookieValue(cookies, "passToken")) && Boolean(cookieValue(cookies, "userId") || apiToken || cookieValue(cookies, "kuaishou.server.web_st")) || Boolean(apiToken) && Boolean(cookieValue(cookies, "userId") || cookieValue(cookies, "kuaishou.web.athena_st") || cookieValue(cookies, "kuaishou.web.api_st") || cookieValue(cookies, "kuaishou.web.cp.api_st") || cookieValue(cookies, "kuaishou.server.web_st"));
-          const fetched = await fetchSelf(cookies, context);
-          if (!fetched && !hasLoginCookie) return { type: "pending" };
-          const uid = cookieValue(cookies, "userId") || cookieValue(cookies, "kuaishou.web.cp.api_ph") || "kuaishou-local";
+          if (!hasLoginCookie) return { type: "pending" };
+          const map = /* @__PURE__ */ new Map();
+          for (const c of cookies) map.set(c.name, c.value);
+          await enrichLoginCookies(map);
+          const enriched = [...map.entries()].map(([name, value]) => ({ name, value }));
+          const fetched = await fetchSelf(enriched, context);
+          const uid = cookieValue(enriched, "userId") || cookieValue(enriched, "kuaishou.web.cp.api_ph") || cookieValue(enriched, "kuaishou.web.api_ph") || "kuaishou-local";
           const profile = fetched || {
             key: { id: uid, host: HOST },
             handle: uid,
-            displayName: "\u5FEB\u624B\u5173\u6CE8",
+            displayName: "\u5FEB\u624B\u7528\u6237",
             url: `${ORIGIN}/profile/${uid}`
           };
           await saveSelfProfile(profile);
           try {
-            const following = await fetchFollowing(cookies);
+            const following = await fetchFollowing(enriched);
             if (following.length) await saveFollowing(profile.key.id, following, Date.now());
           } catch {
           }
-          const map = /* @__PURE__ */ new Map();
-          for (const c of cookies) map.set(c.name, c.value);
           return {
             type: "success",
             value: {
