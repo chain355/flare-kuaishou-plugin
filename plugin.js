@@ -280,6 +280,7 @@
     const owner = context.accountId || "local";
     const cookies = await readSession(context);
     const feedCursor = page.direction === "refresh" ? "" : str(page.cursor);
+    let feedError;
     try {
       const feed = await fetchFollowingFeedPage(feedCursor, cookies, context);
       const authors = authorsFromPosts(feed.posts);
@@ -294,7 +295,8 @@
         olderCursor: feed.hasMore ? feed.cursor : void 0,
         endReached: !feed.hasMore
       };
-    } catch {
+    } catch (e) {
+      feedError = e;
     }
     let users = await readFollowing(owner);
     if (!users.length) {
@@ -304,7 +306,10 @@
       } catch {
       }
     }
-    if (!users.length) return { items: [], endReached: true };
+    if (!users.length) {
+      if (feedError) throw feedError;
+      return { items: [], endReached: true };
+    }
     const batch = Math.max(1, Math.min(page.limit || 8, 10));
     const start = page.direction === "older" ? Math.max(0, parseInt(page.cursor || "0", 10) || 0) : 0;
     const slice = users.slice(start, start + batch);
@@ -514,8 +519,8 @@
         async check(request, context) {
           const cookies = request.cookies.cookies.filter((c) => Boolean(c.value)).map(({ name, value }) => ({ name, value }));
           if (!cookies.length) return { type: "pending" };
-          const apiToken = cookieValue(cookies, "kuaishou.web.api_ph") || cookieValue(cookies, "kuaishou.web.cp.api_ph");
-          const hasLoginCookie = Boolean(cookieValue(cookies, "passToken")) && Boolean(cookieValue(cookies, "userId") || apiToken || cookieValue(cookies, "kuaishou.server.web_st")) || Boolean(apiToken) && Boolean(cookieValue(cookies, "userId") || cookieValue(cookies, "kuaishou.web.api_st") || cookieValue(cookies, "kuaishou.web.cp.api_st") || cookieValue(cookies, "kuaishou.server.web_st"));
+          const apiToken = cookieValue(cookies, "kuaishou.web.athena_ph") || cookieValue(cookies, "kuaishou.web.cp.api_ph") || cookieValue(cookies, "kuaishou.web.api_ph");
+          const hasLoginCookie = Boolean(cookieValue(cookies, "passToken")) && Boolean(cookieValue(cookies, "userId") || apiToken || cookieValue(cookies, "kuaishou.server.web_st")) || Boolean(apiToken) && Boolean(cookieValue(cookies, "userId") || cookieValue(cookies, "kuaishou.web.athena_st") || cookieValue(cookies, "kuaishou.web.api_st") || cookieValue(cookies, "kuaishou.web.cp.api_st") || cookieValue(cookies, "kuaishou.server.web_st"));
           const fetched = await fetchSelf(cookies, context);
           if (!fetched && !hasLoginCookie) return { type: "pending" };
           const uid = cookieValue(cookies, "userId") || cookieValue(cookies, "kuaishou.web.cp.api_ph") || "kuaishou-local";

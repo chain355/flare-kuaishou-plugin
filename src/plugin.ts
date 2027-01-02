@@ -226,6 +226,7 @@ async function timelinePage(page: PageRequestV1, context: PluginInvocationContex
   const cookies = await readSession(context);
   const feedCursor = page.direction === "refresh" ? "" : str(page.cursor);
   // 快手网页版关注流本身直接返回已关注作者的视频，优先使用该接口，避免再把作者拆出来逐个请求主页。
+  let feedError: unknown;
   try {
     const feed = await fetchFollowingFeedPage(feedCursor, cookies, context);
     const authors = authorsFromPosts(feed.posts);
@@ -240,7 +241,7 @@ async function timelinePage(page: PageRequestV1, context: PluginInvocationContex
       olderCursor: feed.hasMore ? feed.cursor : undefined,
       endReached: !feed.hasMore,
     };
-  } catch { /* 关注流接口偶发失败时回退到本地作者列表 */ }
+  } catch (e) { feedError = e; /* 关注流接口失败时再尝试本地作者回退，最终仍失败则把原始错误抛给宿主 */ }
   let users = await readFollowing(owner);
   if (!users.length) {
     try {
@@ -248,7 +249,10 @@ async function timelinePage(page: PageRequestV1, context: PluginInvocationContex
       if (users.length) await saveFollowing(owner, users, Date.now()).catch(() => undefined);
     } catch { /* keep empty */ }
   }
-  if (!users.length) return { items: [], endReached: true };
+  if (!users.length) {
+    if (feedError) throw feedError;
+    return { items: [], endReached: true };
+  }
   const batch = Math.max(1, Math.min(page.limit || 8, 10));
   const start = page.direction === "older" ? Math.max(0, parseInt(page.cursor || "0", 10) || 0) : 0;
   const slice = users.slice(start, start + batch);
@@ -426,12 +430,12 @@ defineFlareSocialPlugin({
         // 游客态也会写入 did/kwfv1 等 Cookie，必须等到真正的登录凭据（passToken）出现才返回，
         // 否则登录页刚打开就会误判成功并自动退回账号列表。
         // 短信登录成功后可能只下发 web.api 会话 Cookie（没有 passToken），需同时识别 API token 与 userId。
-        const apiToken = cookieValue(cookies, "kuaishou.web.api_ph") || cookieValue(cookies, "kuaishou.web.cp.api_ph");
+        const apiToken = cookieValue(cookies, "kuaishou.web.athena_ph") || cookieValue(cookies, "kuaishou.web.cp.api_ph") || cookieValue(cookies, "kuaishou.web.api_ph");
         const hasLoginCookie =
           (Boolean(cookieValue(cookies, "passToken")) &&
             Boolean(cookieValue(cookies, "userId") || apiToken || cookieValue(cookies, "kuaishou.server.web_st"))) ||
           (Boolean(apiToken) &&
-            Boolean(cookieValue(cookies, "userId") || cookieValue(cookies, "kuaishou.web.api_st") || cookieValue(cookies, "kuaishou.web.cp.api_st") || cookieValue(cookies, "kuaishou.server.web_st")));
+            Boolean(cookieValue(cookies, "userId") || cookieValue(cookies, "kuaishou.web.athena_st") || cookieValue(cookies, "kuaishou.web.api_st") || cookieValue(cookies, "kuaishou.web.cp.api_st") || cookieValue(cookies, "kuaishou.server.web_st")));
         const fetched = await fetchSelf(cookies, context);
         if (!fetched && !hasLoginCookie) return { type: "pending" };
         const uid = cookieValue(cookies, "userId") || cookieValue(cookies, "kuaishou.web.cp.api_ph") || "kuaishou-local";
