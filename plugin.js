@@ -21,7 +21,8 @@
   };
   var STORE = "kuaishouFollowing";
   function fail(code, key, message) {
-    throw flare.error({ code, message: { key, value: message } });
+    void key;
+    throw flare.error({ code, message: { value: message } });
   }
   function asObj(v) {
     return typeof v === "object" && v !== null && !Array.isArray(v) ? v : void 0;

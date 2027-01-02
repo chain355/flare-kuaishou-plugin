@@ -16,7 +16,8 @@ type Cookie = { name: string; value: string };
 type FollowUser = { id: string; name: string; avatar?: string };
 
 function fail(code: string, key: string, message: string): never {
-  throw flare.error({ code: code as any, message: { key, value: message } } as any);
+  void key;
+  throw flare.error({ code: code as any, message: { value: message } } as any);
 }
 function asObj(v: unknown): Record<string, any> | undefined {
   return typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, any>) : undefined;
