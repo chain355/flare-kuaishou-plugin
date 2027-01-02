@@ -4,5 +4,7 @@
   "platform.name": "快手",
   "login.browser.title": "在浏览器中登录快手",
   "timeline.following.title": "关注（本地列表）",
-  "profile.works.title": "作品"
+  "profile.works.title": "作品",
+  "search.users.title": "用户",
+  "search.works.title": "作品"
 }
