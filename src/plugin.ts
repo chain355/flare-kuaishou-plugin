@@ -66,7 +66,7 @@ async function graphql(operationName: string, variables: Record<string, unknown>
       Origin: ORIGIN, Referer: referer,
       "Sec-Fetch-Site": "same-origin", "Sec-Fetch-Mode": "cors", "Sec-Fetch-Dest": "empty",
     },
-    body: { type: "text", value: JSON.stringify({ operationName, variables, query }), contentType: "application/json" },
+    body: { type: "json", value: { operationName, query, variables: variables as any } },
     timeoutMillis: 25000,
   });
   if (context) await updateCookies(res.headers, context);
@@ -80,7 +80,14 @@ async function graphql(operationName: string, variables: Record<string, unknown>
     if (/login|登录/i.test(msg)) fail("AuthenticationRequired", "error.sessionExpired", "快手登录已失效，请重新登录");
     fail("Remote", "error.graphql", `快手 GraphQL 错误：${msg}`);
   }
-  return asObj(parsed.data) || {};
+  const data = asObj(parsed.data);
+  if (!data || data[operationName] === undefined) {
+    const result = parsed.result;
+    const msg = str(parsed.error_msg || parsed.message || parsed.error);
+    if (result === 109 || /no login|未登录|请登录/i.test(msg)) fail("AuthenticationRequired", "error.sessionExpired", "快手登录已失效，请重新登录");
+    fail("Remote", "error.graphql", `快手 GraphQL 返回异常：${msg || `result=${str(result) || "missing"}`}`);
+  }
+  return data;
 }
 
 function mapProfile(user: any): ProfileV1 {

@@ -91,7 +91,7 @@
         "Sec-Fetch-Mode": "cors",
         "Sec-Fetch-Dest": "empty"
       },
-      body: { type: "text", value: JSON.stringify({ operationName, variables, query }), contentType: "application/json" },
+      body: { type: "json", value: { operationName, query, variables } },
       timeoutMillis: 25e3
     });
     if (context) await updateCookies(res.headers, context);
@@ -109,7 +109,14 @@
       if (/login|登录/i.test(msg)) fail("AuthenticationRequired", "error.sessionExpired", "\u5FEB\u624B\u767B\u5F55\u5DF2\u5931\u6548\uFF0C\u8BF7\u91CD\u65B0\u767B\u5F55");
       fail("Remote", "error.graphql", `\u5FEB\u624B GraphQL \u9519\u8BEF\uFF1A${msg}`);
     }
-    return asObj(parsed.data) || {};
+    const data = asObj(parsed.data);
+    if (!data || data[operationName] === void 0) {
+      const result = parsed.result;
+      const msg = str(parsed.error_msg || parsed.message || parsed.error);
+      if (result === 109 || /no login|未登录|请登录/i.test(msg)) fail("AuthenticationRequired", "error.sessionExpired", "\u5FEB\u624B\u767B\u5F55\u5DF2\u5931\u6548\uFF0C\u8BF7\u91CD\u65B0\u767B\u5F55");
+      fail("Remote", "error.graphql", `\u5FEB\u624B GraphQL \u8FD4\u56DE\u5F02\u5E38\uFF1A${msg || `result=${str(result) || "missing"}`}`);
+    }
+    return data;
   }
   function mapProfile(user) {
     const id = str(user.eid || user.id || user.userId);
