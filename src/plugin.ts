@@ -454,7 +454,7 @@ async function searchPage(request: SearchPageRequestV1, context: PluginInvocatio
 defineFlareSocialPlugin({
   login: {
     browser: {
-      begin() { return { type: "webCookie", startUrl: "https://www.kuaishou.com/" }; },
+      begin() { return { type: "webCookie", startUrl: "https://www.kuaishou.com/new-reco" }; },
       async check(request, context) {
         const cookies = request.cookies.cookies
           .filter((c) => Boolean(c.value))

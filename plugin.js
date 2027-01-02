@@ -560,7 +560,7 @@
     login: {
       browser: {
         begin() {
-          return { type: "webCookie", startUrl: "https://www.kuaishou.com/" };
+          return { type: "webCookie", startUrl: "https://www.kuaishou.com/new-reco" };
         },
         async check(request, context) {
           const cookies = request.cookies.cookies.filter((c) => Boolean(c.value)).map(({ name, value }) => ({ name, value }));
