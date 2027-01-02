@@ -6,5 +6,9 @@
   "timeline.following.title": "关注（本地列表）",
   "profile.works.title": "作品",
   "search.users.title": "用户",
-  "search.works.title": "作品"
+  "search.works.title": "作品",
+  "login.import.title": "导入浏览器 Cookie",
+  "login.import.description": "在电脑浏览器登录 www.kuaishou.com 后，从开发者工具复制完整 Cookie 粘贴，可绕开登录页风控",
+  "login.import.cookie": "Cookie 字符串",
+  "login.import.cookie.placeholder": "粘贴形如 name1=value1; name2=value2 的完整 Cookie"
 }

@@ -6,5 +6,9 @@
   "timeline.following.title": "关注（本地列表）",
   "profile.works.title": "Works",
   "search.users.title": "Users",
-  "search.works.title": "Works"
+  "search.works.title": "Works",
+  "login.import.title": "Import browser cookies",
+  "login.import.description": "Sign in to www.kuaishou.com in a desktop browser, copy the full Cookie request header and paste it here to bypass login risk control",
+  "login.import.cookie": "Cookie string",
+  "login.import.cookie.placeholder": "Paste the full cookie: name1=value1; name2=value2"
 }
