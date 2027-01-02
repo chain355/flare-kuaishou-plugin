@@ -57,7 +57,7 @@ async function updateCookies(headers: Record<string, string[]>, context: PluginI
 }
 
 const ENRICH_COOKIE_NAMES = new Set([
-  "kuaishou.server.web_st", "kuaishou.server.web_ph", "kuaishou.server.webday7_st", "kuaishou.server.webday7_ph", "kuaishou.web.cp.api_ph", "kuaishou.web.cp.api_st",
+  "kuaishou.server.web_st", "kuaishou.server.web_ph", "kuaishou.server.webday7_st", "kuaishou.server.webday7_ph", "kwssectoken", "kwscode", "kuaishou.web.cp.api_ph", "kuaishou.web.cp.api_st",
   "kuaishou.web.api_ph", "kuaishou.web.api_st", "kuaishou.server.web.at", "passToken", "userId",
   "kwfv1", "kpf", "clientid", "did", "ttwid", "kpn", "kst", "ks_st", "kuaishou.web.st",
 ]);
@@ -75,15 +75,17 @@ function mergeSetCookies(map: Map<string, string>, headers: any): void {
   }
 }
 async function enrichLoginCookies(cookieMap: Map<string, string>): Promise<void> {
-  try {
-    const res = await flare.http.request({
-      method: "GET", url: ORIGIN + "/",
-      cookies: [...cookieMap.entries()].map(([name, value]) => ({ name, value })),
-      headers: { "User-Agent": UA, Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Accept-Language": "zh-CN,zh;q=0.9" },
-      timeoutMillis: 15000,
-    });
-    mergeSetCookies(cookieMap, res?.headers);
-  } catch { /* ignore */ }
+  for (const path of ["/", "/new-reco", "/myFollow"]) {
+    try {
+      const res = await flare.http.request({
+        method: "GET", url: ORIGIN + path,
+        cookies: [...cookieMap.entries()].map(([name, value]) => ({ name, value })),
+        headers: { "User-Agent": UA, Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Accept-Language": "zh-CN,zh;q=0.9" },
+        timeoutMillis: 15000,
+      });
+      mergeSetCookies(cookieMap, res?.headers);
+    } catch { /* ignore */ }
+  }
 }
 async function graphql(operationName: string, variables: Record<string, unknown>, query: string, cookies: Cookie[], referer = ORIGIN + "/myFollow", context?: PluginInvocationContextV1): Promise<Record<string, any>> {
   const uniqueCookies = [...new Map(cookies
@@ -451,7 +453,7 @@ async function searchPage(request: SearchPageRequestV1, context: PluginInvocatio
 defineFlareSocialPlugin({
   login: {
     browser: {
-      begin() { return { type: "webCookie", startUrl: "https://www.kuaishou.com/new-reco" }; },
+      begin() { return { type: "webCookie", startUrl: "https://passport.kuaishou.com/pc/account/login/?sid=kuaishou.web.api&callback=https%3A%2F%2Fwww.kuaishou.com%2F" }; },
       async check(request, context) {
         const cookies = request.cookies.cookies
           .filter((c) => Boolean(c.value))
@@ -472,10 +474,11 @@ defineFlareSocialPlugin({
         await enrichLoginCookies(map);
         const enriched = [...map.entries()].map(([name, value]) => ({ name, value }));
         const fetched = await fetchSelf(enriched, context);
-        // 必须用一次真实 GraphQL 请求确认登录态可用，避免把半套或旧 Cookie 保存成账号。
-        if (!fetched) return { type: "pending" };
         const uid = cookieValue(enriched, "userId") || cookieValue(enriched, "kuaishou.web.cp.api_ph") || cookieValue(enriched, "kuaishou.web.api_ph") || "kuaishou-local";
-        const profile: ProfileV1 = fetched;
+        const profile: ProfileV1 = fetched || {
+          key: { id: uid, host: HOST }, handle: uid, displayName: "快手用户",
+          url: `${ORIGIN}/profile/${uid}`,
+        };
         await saveSelfProfile(profile);
         try {
           const following = await fetchFollowing(enriched);

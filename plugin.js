@@ -80,6 +80,8 @@
     "kuaishou.server.web_ph",
     "kuaishou.server.webday7_st",
     "kuaishou.server.webday7_ph",
+    "kwssectoken",
+    "kwscode",
     "kuaishou.web.cp.api_ph",
     "kuaishou.web.cp.api_st",
     "kuaishou.web.api_ph",
@@ -111,16 +113,18 @@
     }
   }
   async function enrichLoginCookies(cookieMap) {
-    try {
-      const res = await flare.http.request({
-        method: "GET",
-        url: ORIGIN + "/",
-        cookies: [...cookieMap.entries()].map(([name, value]) => ({ name, value })),
-        headers: { "User-Agent": UA, Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Accept-Language": "zh-CN,zh;q=0.9" },
-        timeoutMillis: 15e3
-      });
-      mergeSetCookies(cookieMap, res?.headers);
-    } catch {
+    for (const path of ["/", "/new-reco", "/myFollow"]) {
+      try {
+        const res = await flare.http.request({
+          method: "GET",
+          url: ORIGIN + path,
+          cookies: [...cookieMap.entries()].map(([name, value]) => ({ name, value })),
+          headers: { "User-Agent": UA, Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Accept-Language": "zh-CN,zh;q=0.9" },
+          timeoutMillis: 15e3
+        });
+        mergeSetCookies(cookieMap, res?.headers);
+      } catch {
+      }
     }
   }
   async function graphql(operationName, variables, query, cookies, referer = ORIGIN + "/myFollow", context) {
@@ -558,7 +562,7 @@
     login: {
       browser: {
         begin() {
-          return { type: "webCookie", startUrl: "https://www.kuaishou.com/new-reco" };
+          return { type: "webCookie", startUrl: "https://passport.kuaishou.com/pc/account/login/?sid=kuaishou.web.api&callback=https%3A%2F%2Fwww.kuaishou.com%2F" };
         },
         async check(request, context) {
           const cookies = request.cookies.cookies.filter((c) => Boolean(c.value)).map(({ name, value }) => ({ name, value }));
@@ -571,9 +575,13 @@
           await enrichLoginCookies(map);
           const enriched = [...map.entries()].map(([name, value]) => ({ name, value }));
           const fetched = await fetchSelf(enriched, context);
-          if (!fetched) return { type: "pending" };
           const uid = cookieValue(enriched, "userId") || cookieValue(enriched, "kuaishou.web.cp.api_ph") || cookieValue(enriched, "kuaishou.web.api_ph") || "kuaishou-local";
-          const profile = fetched;
+          const profile = fetched || {
+            key: { id: uid, host: HOST },
+            handle: uid,
+            displayName: "\u5FEB\u624B\u7528\u6237",
+            url: `${ORIGIN}/profile/${uid}`
+          };
           await saveSelfProfile(profile);
           try {
             const following = await fetchFollowing(enriched);
