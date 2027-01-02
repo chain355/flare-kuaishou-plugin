@@ -78,6 +78,8 @@
   var ENRICH_COOKIE_NAMES = /* @__PURE__ */ new Set([
     "kuaishou.server.web_st",
     "kuaishou.server.web_ph",
+    "kuaishou.server.webday7_st",
+    "kuaishou.server.webday7_ph",
     "kuaishou.web.cp.api_ph",
     "kuaishou.web.cp.api_st",
     "kuaishou.web.api_ph",
@@ -562,7 +564,7 @@
           const cookies = request.cookies.cookies.filter((c) => Boolean(c.value)).map(({ name, value }) => ({ name, value }));
           if (!cookies.length) return { type: "pending" };
           const apiToken = cookieValue(cookies, "kuaishou.web.athena_ph") || cookieValue(cookies, "kuaishou.web.cp.api_ph") || cookieValue(cookies, "kuaishou.web.api_ph");
-          const hasLoginCookie = Boolean(cookieValue(cookies, "passToken")) && Boolean(cookieValue(cookies, "userId") || apiToken || cookieValue(cookies, "kuaishou.server.web_st")) || Boolean(apiToken) && Boolean(cookieValue(cookies, "userId") || cookieValue(cookies, "kuaishou.web.athena_st") || cookieValue(cookies, "kuaishou.web.api_st") || cookieValue(cookies, "kuaishou.web.cp.api_st") || cookieValue(cookies, "kuaishou.server.web_st"));
+          const hasLoginCookie = Boolean(cookieValue(cookies, "passToken")) && Boolean(cookieValue(cookies, "userId") || apiToken || cookieValue(cookies, "kuaishou.server.web_st") || cookieValue(cookies, "kuaishou.server.webday7_st")) || Boolean(apiToken) && Boolean(cookieValue(cookies, "userId") || cookieValue(cookies, "kuaishou.web.athena_st") || cookieValue(cookies, "kuaishou.web.api_st") || cookieValue(cookies, "kuaishou.web.cp.api_st") || cookieValue(cookies, "kuaishou.server.web_st"));
           if (!hasLoginCookie) return { type: "pending" };
           const map = /* @__PURE__ */ new Map();
           for (const c of cookies) map.set(c.name, c.value);

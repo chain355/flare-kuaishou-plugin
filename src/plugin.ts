@@ -57,7 +57,7 @@ async function updateCookies(headers: Record<string, string[]>, context: PluginI
 }
 
 const ENRICH_COOKIE_NAMES = new Set([
-  "kuaishou.server.web_st", "kuaishou.server.web_ph", "kuaishou.web.cp.api_ph", "kuaishou.web.cp.api_st",
+  "kuaishou.server.web_st", "kuaishou.server.web_ph", "kuaishou.server.webday7_st", "kuaishou.server.webday7_ph", "kuaishou.web.cp.api_ph", "kuaishou.web.cp.api_st",
   "kuaishou.web.api_ph", "kuaishou.web.api_st", "kuaishou.server.web.at", "passToken", "userId",
   "kwfv1", "kpf", "clientid", "did", "ttwid", "kpn", "kst", "ks_st", "kuaishou.web.st",
 ]);
@@ -463,7 +463,7 @@ defineFlareSocialPlugin({
         const apiToken = cookieValue(cookies, "kuaishou.web.athena_ph") || cookieValue(cookies, "kuaishou.web.cp.api_ph") || cookieValue(cookies, "kuaishou.web.api_ph");
         const hasLoginCookie =
           (Boolean(cookieValue(cookies, "passToken")) &&
-            Boolean(cookieValue(cookies, "userId") || apiToken || cookieValue(cookies, "kuaishou.server.web_st"))) ||
+            Boolean(cookieValue(cookies, "userId") || apiToken || cookieValue(cookies, "kuaishou.server.web_st") || cookieValue(cookies, "kuaishou.server.webday7_st"))) ||
           (Boolean(apiToken) &&
             Boolean(cookieValue(cookies, "userId") || cookieValue(cookies, "kuaishou.web.athena_st") || cookieValue(cookies, "kuaishou.web.api_st") || cookieValue(cookies, "kuaishou.web.cp.api_st") || cookieValue(cookies, "kuaishou.server.web_st")));
         if (!hasLoginCookie) return { type: "pending" };

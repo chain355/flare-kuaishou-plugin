@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "apiVersion": 2,
   "id": "dev.maxlec.kuaishou",
-  "version": "0.1.28",
+  "version": "0.1.29",
   "defaultLocale": "zh-Hans",
   "name": {
     "key": "plugin.name",
@@ -152,6 +152,14 @@
                 {
                   "name": "kuaishou.server.web.at",
                   "required": false
+                },
+                {
+                  "name": "kuaishou.server.webday7_st",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.server.webday7_ph",
+                  "required": false
                 }
               ]
             },
@@ -252,6 +260,14 @@
                 },
                 {
                   "name": "kuaishou.server.web.at",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.server.webday7_st",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.server.webday7_ph",
                   "required": false
                 }
               ]
@@ -354,6 +370,14 @@
                 {
                   "name": "kuaishou.server.web.at",
                   "required": false
+                },
+                {
+                  "name": "kuaishou.server.webday7_st",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.server.webday7_ph",
+                  "required": false
                 }
               ]
             },
@@ -454,6 +478,14 @@
                 },
                 {
                   "name": "kuaishou.server.web.at",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.server.webday7_st",
+                  "required": false
+                },
+                {
+                  "name": "kuaishou.server.webday7_ph",
                   "required": false
                 }
               ]
