@@ -95,7 +95,6 @@ async function graphql(operationName: string, variables: Record<string, unknown>
     headers: {
       "User-Agent": UA, Accept: "*/*", "Accept-Language": "zh-CN,zh;q=0.9", "Content-Type": "application/json",
       Origin: ORIGIN, Referer: referer,
-      "Sec-Fetch-Site": "same-origin", "Sec-Fetch-Mode": "cors", "Sec-Fetch-Dest": "empty",
     },
     body: { type: "json", value: { operationName, query, variables: variables as any } },
     timeoutMillis: 25000,

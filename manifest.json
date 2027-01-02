@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "apiVersion": 2,
   "id": "dev.maxlec.kuaishou",
-  "version": "0.1.21",
+  "version": "0.1.22",
   "defaultLocale": "zh-Hans",
   "name": {
     "key": "plugin.name",

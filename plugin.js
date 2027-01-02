@@ -132,10 +132,7 @@
         "Accept-Language": "zh-CN,zh;q=0.9",
         "Content-Type": "application/json",
         Origin: ORIGIN,
-        Referer: referer,
-        "Sec-Fetch-Site": "same-origin",
-        "Sec-Fetch-Mode": "cors",
-        "Sec-Fetch-Dest": "empty"
+        Referer: referer
       },
       body: { type: "json", value: { operationName, query, variables } },
       timeoutMillis: 25e3
