@@ -90,12 +90,14 @@ async function graphql(operationName: string, variables: Record<string, unknown>
     .filter((c) => Boolean(c.value) && /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/.test(c.name) && /^[\x21\x23-\x2b\x2d-\x3a\x3c-\x7e]*$/.test(c.value) && c.value.length <= 16384)
     .map((c) => [c.name, c.value])).entries()]
     .map(([name, value]) => ({ name, value }));
+  const kww = uniqueCookies.find((c) => c.name === "kwfv1")?.value || "";
   const res = await flare.http.request({
     method: "POST", url: ORIGIN + "/graphql",
     cookies: uniqueCookies,
     headers: {
-      "User-Agent": UA, Accept: "*/*", "Accept-Language": "zh-CN,zh;q=0.9", "Content-Type": "application/json",
-      Origin: ORIGIN, Referer: referer,
+      "User-Agent": UA, Accept: "application/json", "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8,zh-TW;q=0.7,ja;q=0.6",
+      "Content-Type": "application/json", Origin: ORIGIN, Referer: referer,
+      ...(kww ? { kww } : {}),
     },
     body: { type: "json", value: { operationName, query, variables: variables as any } },
     timeoutMillis: 25000,
