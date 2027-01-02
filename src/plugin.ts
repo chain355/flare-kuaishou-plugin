@@ -1,4 +1,4 @@
-import { GQL_COMMENT_LIST, GQL_PROFILE_PHOTO_LIST, GQL_SEARCH_PHOTO, GQL_SEARCH_USER, GQL_USER_INFO, GQL_VIDEO_DETAIL } from "./queries";
+import { GQL_CHECK_LOGIN, GQL_COMMENT_LIST, GQL_PROFILE_PHOTO_LIST, GQL_SEARCH_PHOTO, GQL_SEARCH_USER, GQL_USER_INFO, GQL_VIDEO_DETAIL } from "./queries";
 
 const ORIGIN = "https://www.kuaishou.com";
 const HOST = "www.kuaishou.com";
@@ -74,38 +74,68 @@ function mergeSetCookies(map: Map<string, string>, headers: any): void {
     }
   }
 }
+function mapToCookies(map: Map<string, string>): Cookie[] {
+  return [...map.entries()].filter(([, v]) => Boolean(v)).map(([name, value]) => ({ name, value }));
+}
+function sanitizeCookies(cookies: Cookie[]): Cookie[] {
+  return [...new Map(cookies
+    .filter((c) => Boolean(c.value) && /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/.test(c.name) && /^[\x21\x23-\x2b\x2d-\x3a\x3c-\x7e]*$/.test(c.value) && c.value.length <= 16384)
+    .map((c) => [c.name, c.value])).entries()]
+    .map(([name, value]) => ({ name, value }));
+}
+function diagCookies(cookies: Cookie[]): string {
+  const names = cookies.map((c) => c.name);
+  const kww = cookieValue(cookies, "kwfv1") ? "yes" : "no";
+  const pass = cookieValue(cookies, "passToken") ? "yes" : "no";
+  const web = cookieValue(cookies, "kuaishou.server.webday7_st") ? "yes" : "no";
+  return `kww=${kww},passToken=${pass},webday7=${web},cookies=${names.join(",")}`;
+}
 async function enrichLoginCookies(cookieMap: Map<string, string>): Promise<void> {
-  for (const path of ["/", "/new-reco", "/myFollow"]) {
+  for (const path of ["/", "/new-reco"]) {
     try {
       const res = await flare.http.request({
         method: "GET", url: ORIGIN + path,
-        cookies: [...cookieMap.entries()].map(([name, value]) => ({ name, value })),
+        cookies: mapToCookies(cookieMap),
         headers: { "User-Agent": UA, Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Accept-Language": "zh-CN,zh;q=0.9" },
         timeoutMillis: 15000,
       });
       mergeSetCookies(cookieMap, res?.headers);
     } catch { /* ignore */ }
   }
+  // 用 passToken 走一次 GraphQL 登录校验，www 端可能在响应里下发 webday7 会话 Cookie。
+  for (const [op, vars, q] of [
+    ["checkLoginQuery", {}, GQL_CHECK_LOGIN],
+    ["userInfoQuery", {}, GQL_USER_INFO],
+  ] as const) {
+    try {
+      const raw = await graphqlRequest(op, vars as any, q, mapToCookies(cookieMap), ORIGIN + "/myFollow");
+      mergeSetCookies(cookieMap, raw.headers);
+    } catch { /* ignore */ }
+  }
 }
-async function graphql(operationName: string, variables: Record<string, unknown>, query: string, cookies: Cookie[], referer = ORIGIN + "/myFollow", context?: PluginInvocationContextV1): Promise<Record<string, any>> {
-  const uniqueCookies = [...new Map(cookies
-    .filter((c) => Boolean(c.value) && /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/.test(c.name) && /^[\x21\x23-\x2b\x2d-\x3a\x3c-\x7e]*$/.test(c.value) && c.value.length <= 16384)
-    .map((c) => [c.name, c.value])).entries()]
-    .map(([name, value]) => ({ name, value }));
+async function graphqlRequest(operationName: string, variables: Record<string, unknown>, query: string, cookies: Cookie[], referer: string): Promise<{ status: number; body: string; headers: Record<string, string[]>; cookies: Cookie[] }> {
+  const uniqueCookies = sanitizeCookies(cookies);
+  const kww = cookieValue(uniqueCookies, "kwfv1") || "";
   const res = await flare.http.request({
     method: "POST", url: ORIGIN + "/graphql",
     cookies: uniqueCookies,
     headers: {
-      "User-Agent": UA, "Content-Type": "application/json", Origin: ORIGIN, Referer: ORIGIN + "/",
+      "User-Agent": UA, Accept: "application/json", "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8,zh-TW;q=0.7,ja;q=0.6",
+      "Content-Type": "application/json", Origin: ORIGIN, Referer: referer,
+      ...(kww ? { kww } : {}),
     },
-    body: { type: "json", value: { operationName, query, variables: variables as any } },
+    body: { type: "json", value: { operationName, variables: variables as any, query } },
     timeoutMillis: 25000,
   });
-  if (context) await updateCookies(res.headers, context);
-  if (res.status < 200 || res.status >= 300) fail("Remote", "error.http", `快手请求失败（HTTP ${res.status}）`);
-  if (!res.body.trim()) fail("Remote", "error.empty", "快手返回空内容，登录态可能已失效");
+  return { status: res.status, body: res.body, headers: res.headers || {}, cookies: uniqueCookies };
+}
+async function graphql(operationName: string, variables: Record<string, unknown>, query: string, cookies: Cookie[], referer = ORIGIN + "/myFollow", context?: PluginInvocationContextV1): Promise<Record<string, any>> {
+  const raw = await graphqlRequest(operationName, variables, query, cookies, referer);
+  if (context) await updateCookies(raw.headers, context);
+  if (raw.status < 200 || raw.status >= 300) fail("Remote", "error.http", `快手请求失败（HTTP ${raw.status}）`);
+  if (!raw.body.trim()) fail("Remote", "error.empty", "快手返回空内容，登录态可能已失效");
   let parsed: Record<string, any>;
-  try { parsed = asObj(JSON.parse(res.body)) || {}; } catch { fail("InvalidResponse", "error.json", "快手响应不是有效 JSON"); }
+  try { parsed = asObj(JSON.parse(raw.body)) || {}; } catch { fail("InvalidResponse", "error.json", "快手响应不是有效 JSON"); }
   const errors = arr(parsed.errors);
   if (errors.length) {
     const msg = str(asObj(errors[0])?.message || "GraphQL error");
@@ -117,7 +147,7 @@ async function graphql(operationName: string, variables: Record<string, unknown>
     const result = parsed.result;
     const msg = str(parsed.error_msg || parsed.message || parsed.error);
     if (result === 109 || /no login|未登录|请登录/i.test(msg)) fail("AuthenticationRequired", "error.sessionExpired", "快手登录已失效，请重新登录");
-    fail("Remote", "error.graphql", `快手网页登录态无效（${msg || `result=${str(result) || "missing"}`}，cookies=${uniqueCookies.map((c) => c.name).join(",")}）`);
+    fail("Remote", "error.graphql", `快手网页登录态无效（${msg || `result=${str(result) || "missing"}`}，${diagCookies(raw.cookies)}，body=${raw.body.slice(0, 160)}）`);
   }
   return data;
 }

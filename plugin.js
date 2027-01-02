@@ -7,6 +7,7 @@
   var GQL_COMMENT_LIST = "query commentListQuery($photoId: String, $pcursor: String) {\n  visionCommentList(photoId: $photoId, pcursor: $pcursor) {\n    commentCount\n    pcursor\n    rootComments {\n      commentId\n      authorId\n      authorName\n      content\n      headurl\n      timestamp\n      likedCount\n      subCommentCount\n      subComments {\n        commentId\n        authorId\n        authorName\n        content\n        headurl\n        timestamp\n        replyToUserName\n      }\n    }\n  }\n}";
   var GQL_SEARCH_USER = "query visionSearchUserList($keyword: String, $pcursor: String) {\n  visionSearchUserList(keyword: $keyword, pcursor: $pcursor) {\n    result\n    pcursor\n    users { id name description avatar followerCount }\n  }\n}";
   var GQL_SEARCH_PHOTO = "fragment searchFeed on Feed {\n  type\n  author { id name headerUrl headerUrls { url } }\n  photo {\n    id\n    duration\n    caption\n    likeCount\n    viewCount\n    commentCount\n    coverUrl\n    photoUrl\n    photoH265Url\n    manifest\n    manifestH265\n    coverUrls { url }\n    timestamp\n  }\n}\nquery visionSearchPhoto($keyword: String, $pcursor: String) {\n  visionSearchPhoto(keyword: $keyword, pcursor: $pcursor) {\n    result\n    pcursor\n    feeds { ...searchFeed }\n  }\n}";
+  var GQL_CHECK_LOGIN = "query checkLoginQuery {\n  checkLogin\n}";
 
   // src/plugin.ts
   var ORIGIN = "https://www.kuaishou.com";
@@ -112,13 +113,26 @@
       }
     }
   }
+  function mapToCookies(map) {
+    return [...map.entries()].filter(([, v]) => Boolean(v)).map(([name, value]) => ({ name, value }));
+  }
+  function sanitizeCookies(cookies) {
+    return [...new Map(cookies.filter((c) => Boolean(c.value) && /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/.test(c.name) && /^[\x21\x23-\x2b\x2d-\x3a\x3c-\x7e]*$/.test(c.value) && c.value.length <= 16384).map((c) => [c.name, c.value])).entries()].map(([name, value]) => ({ name, value }));
+  }
+  function diagCookies(cookies) {
+    const names = cookies.map((c) => c.name);
+    const kww = cookieValue(cookies, "kwfv1") ? "yes" : "no";
+    const pass = cookieValue(cookies, "passToken") ? "yes" : "no";
+    const web = cookieValue(cookies, "kuaishou.server.webday7_st") ? "yes" : "no";
+    return `kww=${kww},passToken=${pass},webday7=${web},cookies=${names.join(",")}`;
+  }
   async function enrichLoginCookies(cookieMap) {
-    for (const path of ["/", "/new-reco", "/myFollow"]) {
+    for (const path of ["/", "/new-reco"]) {
       try {
         const res = await flare.http.request({
           method: "GET",
           url: ORIGIN + path,
-          cookies: [...cookieMap.entries()].map(([name, value]) => ({ name, value })),
+          cookies: mapToCookies(cookieMap),
           headers: { "User-Agent": UA, Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Accept-Language": "zh-CN,zh;q=0.9" },
           timeoutMillis: 15e3
         });
@@ -126,28 +140,46 @@
       } catch {
       }
     }
+    for (const [op, vars, q] of [
+      ["checkLoginQuery", {}, GQL_CHECK_LOGIN],
+      ["userInfoQuery", {}, GQL_USER_INFO]
+    ]) {
+      try {
+        const raw = await graphqlRequest(op, vars, q, mapToCookies(cookieMap), ORIGIN + "/myFollow");
+        mergeSetCookies(cookieMap, raw.headers);
+      } catch {
+      }
+    }
   }
-  async function graphql(operationName, variables, query, cookies, referer = ORIGIN + "/myFollow", context) {
-    const uniqueCookies = [...new Map(cookies.filter((c) => Boolean(c.value) && /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/.test(c.name) && /^[\x21\x23-\x2b\x2d-\x3a\x3c-\x7e]*$/.test(c.value) && c.value.length <= 16384).map((c) => [c.name, c.value])).entries()].map(([name, value]) => ({ name, value }));
+  async function graphqlRequest(operationName, variables, query, cookies, referer) {
+    const uniqueCookies = sanitizeCookies(cookies);
+    const kww = cookieValue(uniqueCookies, "kwfv1") || "";
     const res = await flare.http.request({
       method: "POST",
       url: ORIGIN + "/graphql",
       cookies: uniqueCookies,
       headers: {
         "User-Agent": UA,
+        Accept: "application/json",
+        "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8,zh-TW;q=0.7,ja;q=0.6",
         "Content-Type": "application/json",
         Origin: ORIGIN,
-        Referer: ORIGIN + "/"
+        Referer: referer,
+        ...kww ? { kww } : {}
       },
-      body: { type: "json", value: { operationName, query, variables } },
+      body: { type: "json", value: { operationName, variables, query } },
       timeoutMillis: 25e3
     });
-    if (context) await updateCookies(res.headers, context);
-    if (res.status < 200 || res.status >= 300) fail("Remote", "error.http", `\u5FEB\u624B\u8BF7\u6C42\u5931\u8D25\uFF08HTTP ${res.status}\uFF09`);
-    if (!res.body.trim()) fail("Remote", "error.empty", "\u5FEB\u624B\u8FD4\u56DE\u7A7A\u5185\u5BB9\uFF0C\u767B\u5F55\u6001\u53EF\u80FD\u5DF2\u5931\u6548");
+    return { status: res.status, body: res.body, headers: res.headers || {}, cookies: uniqueCookies };
+  }
+  async function graphql(operationName, variables, query, cookies, referer = ORIGIN + "/myFollow", context) {
+    const raw = await graphqlRequest(operationName, variables, query, cookies, referer);
+    if (context) await updateCookies(raw.headers, context);
+    if (raw.status < 200 || raw.status >= 300) fail("Remote", "error.http", `\u5FEB\u624B\u8BF7\u6C42\u5931\u8D25\uFF08HTTP ${raw.status}\uFF09`);
+    if (!raw.body.trim()) fail("Remote", "error.empty", "\u5FEB\u624B\u8FD4\u56DE\u7A7A\u5185\u5BB9\uFF0C\u767B\u5F55\u6001\u53EF\u80FD\u5DF2\u5931\u6548");
     let parsed;
     try {
-      parsed = asObj(JSON.parse(res.body)) || {};
+      parsed = asObj(JSON.parse(raw.body)) || {};
     } catch {
       fail("InvalidResponse", "error.json", "\u5FEB\u624B\u54CD\u5E94\u4E0D\u662F\u6709\u6548 JSON");
     }
@@ -162,7 +194,7 @@
       const result = parsed.result;
       const msg = str(parsed.error_msg || parsed.message || parsed.error);
       if (result === 109 || /no login|未登录|请登录/i.test(msg)) fail("AuthenticationRequired", "error.sessionExpired", "\u5FEB\u624B\u767B\u5F55\u5DF2\u5931\u6548\uFF0C\u8BF7\u91CD\u65B0\u767B\u5F55");
-      fail("Remote", "error.graphql", `\u5FEB\u624B\u7F51\u9875\u767B\u5F55\u6001\u65E0\u6548\uFF08${msg || `result=${str(result) || "missing"}`}\uFF0Ccookies=${uniqueCookies.map((c) => c.name).join(",")}\uFF09`);
+      fail("Remote", "error.graphql", `\u5FEB\u624B\u7F51\u9875\u767B\u5F55\u6001\u65E0\u6548\uFF08${msg || `result=${str(result) || "missing"}`}\uFF0C${diagCookies(raw.cookies)}\uFF0Cbody=${raw.body.slice(0, 160)}\uFF09`);
     }
     return data;
   }
