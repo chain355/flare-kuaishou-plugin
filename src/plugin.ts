@@ -147,7 +147,8 @@ async function graphql(operationName: string, variables: Record<string, unknown>
     const result = parsed.result;
     const msg = str(parsed.error_msg || parsed.message || parsed.error);
     if (result === 109 || /no login|未登录|请登录/i.test(msg)) fail("AuthenticationRequired", "error.sessionExpired", "快手登录已失效，请重新登录");
-    fail("Remote", "error.graphql", `快手网页登录态无效（${msg || `result=${str(result) || "missing"}`}，${diagCookies(raw.cookies)}，body=${raw.body.slice(0, 160)}）`);
+    const loginDomains = (await readLoginDomains().catch(() => [])).join(",");
+    fail("Remote", "error.graphql", `快手网页登录态无效（${msg || `result=${str(result) || "missing"}`}，${diagCookies(raw.cookies)}，登录域=${loginDomains || "-"}，body=${raw.body.slice(0, 160)}）`);
   }
   return data;
 }
@@ -226,6 +227,17 @@ async function readFollowing(owner: string): Promise<FollowUser[]> {
   } catch { return []; }
 }
 
+async function saveLoginDomains(domains: string[]): Promise<void> {
+  if (!flare.storage?.open) return;
+  try { await flare.storage.open(STORE).write({ set: { "login:domains": { domains, at: Date.now() } as JsonValue } }); } catch { /* best effort */ }
+}
+async function readLoginDomains(): Promise<string[]> {
+  if (!flare.storage?.open) return [];
+  try {
+    const snap = await flare.storage.open(STORE).read();
+    return arr(asObj(snap.values?.["login:domains"])?.domains).map(str).filter(Boolean);
+  } catch { return []; }
+}
 async function saveSelfProfile(profile: ProfileV1): Promise<void> {
   if (!flare.storage?.open) return;
   try { await flare.storage.open(STORE).write({ set: { ["self:" + profile.key.id]: profile as unknown as JsonValue } }); } catch { /* best effort */ }
@@ -483,11 +495,17 @@ async function searchPage(request: SearchPageRequestV1, context: PluginInvocatio
 defineFlareSocialPlugin({
   login: {
     browser: {
-      begin() { return { type: "webCookie", startUrl: "https://passport.kuaishou.com/pc/account/login/?sid=kuaishou.web.api&callback=https%3A%2F%2Fwww.kuaishou.com%2F" }; },
+      begin() { return { type: "webCookie", startUrl: "https://passport.kuaishou.com/pc/account/login/?sid=kuaishou.web.athena&callback=https%3A%2F%2Fwww.kuaishou.com%2F" }; },
       async check(request, context) {
         const cookies = request.cookies.cookies
           .filter((c) => Boolean(c.value))
           .map(({ name, value }) => ({ name, value }));
+        // 记录登录 Cookie 的来源域名：若仍拿不到 webday7，可据此判断登录实际落到了哪个域名（如充值页）。
+        const domains = [...new Set(request.cookies.cookies.map((c) => {
+          const m = /^[a-z][a-z0-9+.-]*:\/\/([^/:?#]+)/i.exec(String(c.sourceUrl));
+          return m ? m[1] : String(c.sourceUrl);
+        }).filter(Boolean))];
+        if (domains.length) await saveLoginDomains(domains).catch(() => undefined);
         if (!cookies.length) return { type: "pending" };
         // 游客态也会写入 did/kwfv1 等 Cookie，必须等到真正的登录凭据（passToken）出现才返回，
         // 否则登录页刚打开就会误判成功并自动退回账号列表。

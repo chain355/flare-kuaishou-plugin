@@ -194,7 +194,8 @@
       const result = parsed.result;
       const msg = str(parsed.error_msg || parsed.message || parsed.error);
       if (result === 109 || /no login|未登录|请登录/i.test(msg)) fail("AuthenticationRequired", "error.sessionExpired", "\u5FEB\u624B\u767B\u5F55\u5DF2\u5931\u6548\uFF0C\u8BF7\u91CD\u65B0\u767B\u5F55");
-      fail("Remote", "error.graphql", `\u5FEB\u624B\u7F51\u9875\u767B\u5F55\u6001\u65E0\u6548\uFF08${msg || `result=${str(result) || "missing"}`}\uFF0C${diagCookies(raw.cookies)}\uFF0Cbody=${raw.body.slice(0, 160)}\uFF09`);
+      const loginDomains = (await readLoginDomains().catch(() => [])).join(",");
+      fail("Remote", "error.graphql", `\u5FEB\u624B\u7F51\u9875\u767B\u5F55\u6001\u65E0\u6548\uFF08${msg || `result=${str(result) || "missing"}`}\uFF0C${diagCookies(raw.cookies)}\uFF0C\u767B\u5F55\u57DF=${loginDomains || "-"}\uFF0Cbody=${raw.body.slice(0, 160)}\uFF09`);
     }
     return data;
   }
@@ -284,6 +285,22 @@
       const snap = await flare.storage.open(STORE).read();
       const entry = asObj(snap.values?.[owner]);
       return arr(entry?.users).map(asObj).filter(Boolean).map((u) => ({ id: str(u.id), name: str(u.name), avatar: str(u.avatar) || void 0 })).filter((u) => u.id);
+    } catch {
+      return [];
+    }
+  }
+  async function saveLoginDomains(domains) {
+    if (!flare.storage?.open) return;
+    try {
+      await flare.storage.open(STORE).write({ set: { "login:domains": { domains, at: Date.now() } } });
+    } catch {
+    }
+  }
+  async function readLoginDomains() {
+    if (!flare.storage?.open) return [];
+    try {
+      const snap = await flare.storage.open(STORE).read();
+      return arr(asObj(snap.values?.["login:domains"])?.domains).map(str).filter(Boolean);
     } catch {
       return [];
     }
@@ -594,10 +611,15 @@
     login: {
       browser: {
         begin() {
-          return { type: "webCookie", startUrl: "https://passport.kuaishou.com/pc/account/login/?sid=kuaishou.web.api&callback=https%3A%2F%2Fwww.kuaishou.com%2F" };
+          return { type: "webCookie", startUrl: "https://passport.kuaishou.com/pc/account/login/?sid=kuaishou.web.athena&callback=https%3A%2F%2Fwww.kuaishou.com%2F" };
         },
         async check(request, context) {
           const cookies = request.cookies.cookies.filter((c) => Boolean(c.value)).map(({ name, value }) => ({ name, value }));
+          const domains = [...new Set(request.cookies.cookies.map((c) => {
+            const m = /^[a-z][a-z0-9+.-]*:\/\/([^/:?#]+)/i.exec(String(c.sourceUrl));
+            return m ? m[1] : String(c.sourceUrl);
+          }).filter(Boolean))];
+          if (domains.length) await saveLoginDomains(domains).catch(() => void 0);
           if (!cookies.length) return { type: "pending" };
           const apiToken = cookieValue(cookies, "kuaishou.web.athena_ph") || cookieValue(cookies, "kuaishou.web.cp.api_ph") || cookieValue(cookies, "kuaishou.web.api_ph");
           const hasLoginCookie = Boolean(cookieValue(cookies, "passToken")) && Boolean(cookieValue(cookies, "userId") || apiToken || cookieValue(cookies, "kuaishou.server.web_st") || cookieValue(cookies, "kuaishou.server.webday7_st")) || Boolean(apiToken) && Boolean(cookieValue(cookies, "userId") || cookieValue(cookies, "kuaishou.web.athena_st") || cookieValue(cookies, "kuaishou.web.api_st") || cookieValue(cookies, "kuaishou.web.cp.api_st") || cookieValue(cookies, "kuaishou.server.web_st"));
